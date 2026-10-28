@@ -139,6 +139,7 @@ function auditPackage(config) {
   const treeJs = innerEntry(appArchive, "www/js/tree.js").toString("utf8");
   const appJs = innerEntry(appArchive, "www/js/app.js").toString("utf8");
   const focusJs = innerEntry(appArchive, "www/js/ui-focus.js").toString("utf8");
+  const uiConfig = innerEntry(appArchive, "ui/config").toString("utf8");
   const sevenZip = innerEntry(appArchive, config.sevenZipPath);
 
   assert.equal(sha256(font), FONT_SHA256);
@@ -158,6 +159,14 @@ function auditPackage(config) {
   assert.match(appJs, /createSearchScheduler\(\{\s*delay:\s*180/);
   assert.match(focusJs, /CHzipFocus/);
   assert.match(focusJs, /initFocusManagement/);
+  const parsedUiConfig = JSON.parse(uiConfig);
+  const fileTypes = parsedUiConfig[".url"]["CHzip.Application"].fileTypes;
+  for (const fileType of ["001", "002", "999", "z01", "z99", "r00", "r99"]) {
+    assert.ok(
+      fileTypes.includes(fileType),
+      `${config.fileName} 的右键入口缺少分卷后缀 ${fileType}`,
+    );
+  }
   assert.equal(sevenZip.subarray(0, 4).toString("hex"), "7f454c46");
   assert.equal(sevenZip.readUInt16LE(18), config.machine);
 

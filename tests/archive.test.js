@@ -351,6 +351,20 @@ test("inspectArchive resolves the first volume with its real case", (t) => {
   assert.deepEqual(archive.parts.map((part) => part.name), names);
 });
 
+test("inspectArchive opens a later numeric volume through the first volume", (t) => {
+  const names = ["BEN.7z.001", "BEN.7z.002", "BEN.7z.003"];
+  const dir = makeArchiveDir(names);
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const archive = inspectArchive(path.join(dir, "BEN.7z.002"), {
+    sevenZip: SEVEN_ZIP_STUB,
+  });
+
+  assert.equal(archive.selectedFileName, "BEN.7z.002");
+  assert.equal(archive.fileName, "BEN.7z.001");
+  assert.equal(archive.partCount, 3);
+  assert.deepEqual(archive.parts.map((part) => part.name), names);
+});
+
 test("inspectArchive reports a missing zip main volume instead of throwing", (t) => {
   const dir = makeArchiveDir(["ARCHIVE.Z01", "ARCHIVE.Z02"]);
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
