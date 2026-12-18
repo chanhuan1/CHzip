@@ -258,14 +258,52 @@ test("A2 missingRange caps the loop at MAX_VOLUME_NUMBER", () => {
   assert.equal(result.truncated, true);
 });
 
-test("A2 collectVolumeNames caps the missing enumeration", () => {
+test("A2 collectVolumeNames ignores out-of-range filenames in the same stem", () => {
   const selection = classifyArchive("/data/file.7z.001");
   const directoryNames = ["file.7z.001", "file.7z.999999999"];
   const result = collectVolumeNames(selection, directoryNames);
 
-  assert.equal(result.missingParts.length, MAX_MISSING_ENUM);
-  assert.equal(result.missingTotal, MAX_VOLUME_NUMBER - 1);
-  assert.equal(result.missingTruncated, true);
+  assert.deepEqual(result.names, ["file.7z.001"]);
+  assert.deepEqual(result.missingParts, []);
+  assert.equal(result.missingTotal, 0);
+  assert.equal(result.missingTruncated, false);
+});
+
+test("collectVolumeNames ignores unrelated out-of-range numeric files", () => {
+  const selection = classifyArchive("/data/file.7z.001");
+  const result = collectVolumeNames(selection, [
+    "file.7z.001",
+    "file.7z.002",
+    "file.7z.999999999",
+  ]);
+
+  assert.deepEqual(result.names, ["file.7z.001", "file.7z.002"]);
+  assert.deepEqual(result.missingParts, []);
+  assert.equal(result.missingTotal, 0);
+});
+
+test("collectVolumeNames rejects duplicate part numbers across representations", () => {
+  const selection = classifyArchive("/data/file.7z.001");
+  assert.throws(
+    () => collectVolumeNames(selection, ["file.7z.001", "file.7z.01"]),
+    (error) => error.code === "VOLUME_CONFLICT" && /重复的分卷序号/.test(error.message),
+  );
+});
+
+test("collectVolumeNames rejects mixed part-number widths", () => {
+  const selection = classifyArchive("/data/file.7z.001");
+  assert.throws(
+    () => collectVolumeNames(selection, ["file.7z.001", "file.7z.0002"]),
+    (error) => error.code === "VOLUME_CONFLICT" && /位数不一致/.test(error.message),
+  );
+});
+
+test("collectVolumeNames accepts wider but internally consistent series", () => {
+  const selection = classifyArchive("/data/file.7z.0001");
+  const result = collectVolumeNames(selection, ["file.7z.0001", "file.7z.0002"]);
+
+  assert.deepEqual(result.names, ["file.7z.0001", "file.7z.0002"]);
+  assert.deepEqual(result.missingParts, []);
 });
 
 test("A2 collectVolumeNames keeps missingParts a plain number array", () => {
@@ -299,19 +337,15 @@ test("A2 inspectArchive reports the plain missing-volume wording", () => {
   assert.deepEqual(archive.warnings, ["检测到分卷缺失：2"]);
 });
 
-test("A2 inspectArchive summarizes a huge missing range instead of listing it", () => {
+test("A2 inspectArchive ignores a huge numeric filename without a missing-volume false alarm", () => {
   const dir = makeArchiveDir(["file.7z.001", "file.7z.999999999"]);
   const archive = inspectArchive(path.join(dir, "file.7z.001"), {
     sevenZip: SEVEN_ZIP_STUB,
   });
 
-  assert.equal(archive.warnings.length, 1);
-  assert.match(archive.warnings[0], /至少 9999 个/);
-  assert.ok(
-    archive.warnings[0].length < 1000,
-    "警告文案必须有界，不能把上万个分卷号整串拼出来",
-  );
-  assert.equal(archive.missingParts.length, MAX_MISSING_ENUM);
+  assert.equal(archive.missingDetails, null);
+  assert.equal(archive.partCount, 1);
+  assert.equal(archive.missingTotal, 0);
 });
 
 test("A2 inspectArchive rejects a backup name that only looks like a split volume", () => {
@@ -363,6 +397,34 @@ test("inspectArchive opens a later numeric volume through the first volume", (t)
   assert.equal(archive.fileName, "BEN.7z.001");
   assert.equal(archive.partCount, 3);
   assert.deepEqual(archive.parts.map((part) => part.name), names);
+});
+
+test("inspectArchive reports a missing numeric first volume without an access error", (t) => {
+  const dir = makeArchiveDir(["BEN.7z.002", "BEN.7z.003"]);
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const archive = inspectArchive(path.join(dir, "BEN.7z.002"), {
+    sevenZip: SEVEN_ZIP_STUB,
+  });
+
+  assert.equal(archive.missingDetails.missingFirstVolume, true);
+  assert.equal(archive.missingDetails.firstVolumeName, "BEN.7z.001");
+  assert.deepEqual(archive.missingDetails.missingParts, [1]);
+  assert.equal(archive.partCount, 0);
+  assert.match(archive.warnings[0], /BEN\.7z\.001/);
+});
+
+test("inspectArchive preserves split format regardless of a later volume header", (t) => {
+  const names = ["BEN.7z.001", "BEN.7z.002", "BEN.7z.003"];
+  const dir = makeArchiveDir(names);
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, "BEN.7z.002"), "Rar!\x1a\x07\x01\x00");
+  const archive = inspectArchive(path.join(dir, "BEN.7z.002"), {
+    sevenZip: SEVEN_ZIP_STUB,
+  });
+
+  assert.equal(archive.selection.format, "7z");
+  assert.equal(archive.formatMismatch, null);
+  assert.equal(archive.fileName, "BEN.7z.001");
 });
 
 test("inspectArchive reports a missing zip main volume instead of throwing", (t) => {

@@ -69,9 +69,24 @@
         return next;
     }
 
+    let systemThemeListenerBound = false;
+
     function initTheme() {
         const theme = getCurrentTheme();
         applyTheme(theme);
+        if (!systemThemeListenerBound && typeof window !== "undefined" && window.matchMedia) {
+            const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+            const onSystemThemeChange = () => {
+                const stored = getStoredTheme();
+                if (stored !== "dark" && stored !== "light") {
+                    applyTheme(getSystemTheme());
+                }
+            };
+            if (typeof mediaQuery.addEventListener === "function") {
+                mediaQuery.addEventListener("change", onSystemThemeChange);
+                systemThemeListenerBound = true;
+            }
+        }
         return theme;
     }
 

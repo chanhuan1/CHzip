@@ -19,9 +19,29 @@
         ".lua", ".vim", ".el", ".clj",
         ".erl", ".ex", ".exs",
         ".hs", ".ml", ".fs",
-        ".r", ".R", ".m", ".mat",
+        ".r", ".m", ".mat",
         ".tex", ".bib", ".rst", ".adoc",
     ]);
+
+    const TEXT_FILENAMES = new Set([
+        "dockerfile", "makefile", "gnumakefile", "cmakelists.txt",
+        "license", "licence", "copying", "readme", "changelog",
+        "authors", "contributors", "notice", "procfile", "gemfile",
+        "rakefile", "vagrantfile", "caddyfile", "justfile",
+        ".editorconfig", ".npmrc", ".nvmrc", ".prettierrc", ".eslintrc",
+    ]);
+
+    const IMAGE_MIME_TYPES = {
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".gif": "image/gif",
+        ".bmp": "image/bmp",
+        ".webp": "image/webp",
+        ".ico": "image/x-icon",
+        ".tiff": "image/tiff",
+        ".tif": "image/tiff",
+    };
 
     const IMAGE_EXTENSIONS = new Set([
         ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".ico", ".tiff", ".tif",
@@ -45,16 +65,29 @@
         "enum", "trait", "type", "pub", "mut", "ref", "move",
     ]);
 
+    function getBaseName(filename) {
+        const normalized = String(filename == null ? "" : filename).replace(/\\/g, "/");
+        return normalized.slice(normalized.lastIndexOf("/") + 1);
+    }
+
     function getFileExtension(filename) {
-        const lastDot = filename.lastIndexOf(".");
+        const base = getBaseName(filename);
+        const lastDot = base.lastIndexOf(".");
         if (lastDot < 0) {
             return "";
         }
-        return filename.slice(lastDot).toLowerCase();
+        return base.slice(lastDot).toLowerCase();
     }
 
     function isTextFile(filename) {
-        return TEXT_EXTENSIONS.has(getFileExtension(filename));
+        const base = getBaseName(filename).toLowerCase();
+        if (!base) {
+            return false;
+        }
+        if (TEXT_FILENAMES.has(base) || base.startsWith(".env.") || base.startsWith("dockerfile.")) {
+            return true;
+        }
+        return TEXT_EXTENSIONS.has(getFileExtension(base));
     }
 
     function isImageFile(filename) {
@@ -113,27 +146,34 @@
         return String(text).replace(/[&<>\u00A0]/g, (ch) => HTML_ESCAPES[ch]);
     }
 
+    const SYNTAX_TOKEN_RE = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|(&(?:amp|lt|gt|nbsp);)|\b(\d+(?:\.\d+)?)\b|\b([a-zA-Z_]\w*)(\s*)(?=\()|\b([a-zA-Z_]\w*)\b/g;
+
     function highlightSyntax(line) {
-        let result = escapeHtml(line);
-        result = result.replace(
-            /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)/g,
-            '<span class="syntax-string">$1</span>',
+        const escaped = escapeHtml(line);
+        return escaped.replace(
+            SYNTAX_TOKEN_RE,
+            (match, stringLiteral, htmlEntity, numberLiteral, fnName, fnSpace, word) => {
+                if (stringLiteral !== undefined) {
+                    return `<span class="syntax-string">${stringLiteral}</span>`;
+                }
+                if (htmlEntity !== undefined) {
+                    return htmlEntity;
+                }
+                if (numberLiteral !== undefined) {
+                    return `<span class="syntax-number">${numberLiteral}</span>`;
+                }
+                if (fnName !== undefined) {
+                    if (CODE_KEYWORDS.has(fnName.toLowerCase())) {
+                        return `<span class="syntax-keyword">${fnName}</span>${fnSpace}`;
+                    }
+                    return `<span class="syntax-function">${fnName}</span>${fnSpace}`;
+                }
+                if (word !== undefined && CODE_KEYWORDS.has(word.toLowerCase())) {
+                    return `<span class="syntax-keyword">${word}</span>`;
+                }
+                return match;
+            },
         );
-        result = result.replace(
-            /\b(\d+(?:\.\d+)?)\b/g,
-            '<span class="syntax-number">$1</span>',
-        );
-        result = result.replace(
-            /\b([a-zA-Z_]\w*)\s*(?=\()/g,
-            '<span class="syntax-function">$1</span>',
-        );
-        const words = result.split(/(\s+)/);
-        return words.map((word) => {
-            if (CODE_KEYWORDS.has(word.toLowerCase())) {
-                return `<span class="syntax-keyword">${word}</span>`;
-            }
-            return word;
-        }).join("");
     }
 
     function formatTextPreview(content, options) {
@@ -273,7 +313,7 @@
         if (!Number.isFinite(Number(bytes))) {
             return "-";
         }
-        const units = ["B", "KB", "MB", "GB"];
+        const units = ["B", "KB", "MB", "GB", "TB"];
         let value = Number(bytes);
         let unit = 0;
         while (value >= 1024 && unit < units.length - 1) {
@@ -284,11 +324,60 @@
         return `${value.toFixed(digits)} ${units[unit]}`;
     }
 
+    function getMimeType(fileName) {
+        return IMAGE_MIME_TYPES[getFileExtension(fileName)] || "application/octet-stream";
+    }
+
+    function decodeBase64Bytes(base64) {
+        const clean = String(base64 == null ? "" : base64);
+        if (typeof Uint8Array.fromBase64 === "function") {
+            return Uint8Array.fromBase64(clean);
+        }
+        if (typeof atob === "function") {
+            const binaryString = atob(clean);
+            const length = binaryString.length;
+            const bytes = new Uint8Array(length);
+            for (let index = 0; index < length; index += 1) {
+                bytes[index] = binaryString.charCodeAt(index);
+            }
+            return bytes;
+        }
+        if (typeof Buffer === "function") {
+            return new Uint8Array(Buffer.from(clean, "base64"));
+        }
+        throw new Error("当前环境不支持 Base64 解码");
+    }
+
+    async function copyTextToClipboard(text, fallbackErrorMessage) {
+        if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+            try {
+                await navigator.clipboard.writeText(text);
+                return;
+            } catch {
+                // Fall through to execCommand fallback
+            }
+        }
+        const textarea = document.createElement("textarea");
+        textarea.value = text;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.append(textarea);
+        textarea.select();
+        const copied = document.execCommand("copy");
+        textarea.remove();
+        if (!copied) {
+            throw new Error(fallbackErrorMessage || "浏览器不允许复制");
+        }
+    }
+
     root.CHzipPreview = {
         MAX_HIGHLIGHT_LINES,
         MAX_PREVIEW_LINES,
         MOJIBAKE_MAX_SCAN,
         PREVIEW_MAX_SIZE,
+        copyTextToClipboard,
+        decodeBase64Bytes,
         detectMojibake,
         escapeHtml,
         formatSize,
@@ -297,6 +386,7 @@
         formatPdfPreview,
         getFileExtension,
         getFileType,
+        getMimeType,
         highlightSyntax,
         isImageFile,
         isMojibakeName,

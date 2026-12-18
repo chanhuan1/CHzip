@@ -175,8 +175,7 @@ function buildReadCommentArgs(selection, options) {
 // 完整性体检（F6）：`7z t` 流式校验整个压缩包的 CRC。
 // 与 x 的关键差别：只读不写盘（无 -o），因此对固实包、大归档都是安全预检；
 // -bsp1 让进度行与解压同构，前端轮询同一套解析即可复用。
-// 密码与代码页走与 list/extract 相同的 appendArchiveOptions。密码只以下发
-// 裸 -p 的形式出现，实际内容由 spawn 层通过 stdin 送入。
+// 密码与代码页走与 list/extract 相同的 appendArchiveOptions。
 function buildTestArgs(selection, options = {}) {
   const args = ["t", "-y", "-bsp1", "-bb1", "-sccUTF-8"];
   appendArchiveOptions(args, selection, options);

@@ -59,8 +59,14 @@ function normalizeTechnicalFormat(value) {
   return format && format !== "split" ? format : null;
 }
 
+function extractHeaderSection(text) {
+  const raw = String(text ?? "");
+  const separator = /^----------\r?$/m.exec(raw);
+  return separator ? raw.slice(0, separator.index) : raw;
+}
+
 function detectTechnicalListFormat(text) {
-  const header = String(text).split(/\n----------(?:\r?\n|$)/, 1)[0];
+  const header = extractHeaderSection(text);
   const formats = header.split(/\r?\n/)
     .map((line) => line.match(/^Type = (.+)$/)?.[1])
     .map(normalizeTechnicalFormat)
@@ -82,7 +88,7 @@ function detectTechnicalListFormat(text) {
 // 多层的包（如 .tar.gz）可能出现多个属性段，这里与 detectTechnicalListFormat
 // 保持一致：取**最后一个**。固实预警是提示性的，宁可保守也不误报。
 function detectTechnicalListProperties(text) {
-  const header = String(text).split(/\n----------(?:\r?\n|$)/, 1)[0];
+  const header = extractHeaderSection(text);
   let format = null;
   let solid = false;
   let blocks = 0;
@@ -106,63 +112,37 @@ function detectTechnicalListProperties(text) {
   return { format, solid, blocks };
 }
 
-const STREAM_PARSE_THRESHOLD_BYTES = 1024 * 1024;
+// 从 `7z l -slt` 的归档头部（`----------` 之前）提取压缩包注释：
+//   1) 多行注释在 7-Zip 中格式为 `Comment =\n{\n...\n}`（或 `Comment = {\n...\n}`）；
+//   2) 单行或非花括号注释取到下一个技术属性行 `Key = Value` 或头部末尾为止。
+// 只在头部截取，避免把包内成员文件的条目级 Comment 或含 Comment 字样的文件名误当包注释。
+function extractTechnicalListComment(text) {
+  const header = extractHeaderSection(text);
+  if (!header) {
+    return "";
+  }
+  const braced = header.match(
+    /^Comment\s*=(?:[ \t]*\r?\n|[ \t]*)\{\r?\n([\s\S]*?)\r?\n\}[ \t]*(?=\r?\n|$)/m,
+  );
+  if (braced) {
+    return braced[1].replace(/\r\n/g, "\n");
+  }
+  const inline = header.match(
+    /^Comment\s*=[ \t]*([\s\S]*?)(?=\r?\n[A-Z][A-Za-z0-9 ]* = |\r?\n----------|$)/m,
+  );
+  return inline ? inline[1].replace(/\r\n/g, "\n").trim() : "";
+}
 
 function parseTechnicalList(text, options = {}) {
   const maxEntries = options.maxEntries ?? DEFAULT_MAX_ENTRIES;
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
-  const byteLength = Buffer.byteLength(text, "utf8");
+  const raw = String(text ?? "");
+  const byteLength = Buffer.byteLength(raw, "utf8");
 
   if (byteLength > maxBytes) {
     throw new PreviewLimitError("压缩包预览输出超过大小限制");
   }
 
-  if (byteLength > STREAM_PARSE_THRESHOLD_BYTES) {
-    return parseTechnicalListStreaming(text, maxEntries);
-  }
-
-  return parseTechnicalListBatch(text, maxEntries);
-}
-
-function parseTechnicalListBatch(text, maxEntries) {
-  const lines = String(text).split(/\n/);
-  const separatorIndex = lines.findIndex((line) => line.trim() === "----------");
-  if (separatorIndex < 0) {
-    return {
-      entries: [],
-      summary: {
-        fileCount: 0,
-        directoryCount: 0,
-        totalSize: 0,
-        encrypted: false,
-      },
-    };
-  }
-
-  const records = [];
-  let current = [];
-  for (const line of lines.slice(separatorIndex + 1)) {
-    if (line === "") {
-      if (current.length) {
-        records.push(parseRecord(current));
-        current = [];
-      }
-      continue;
-    }
-    current.push(line);
-  }
-  if (current.length) {
-    records.push(parseRecord(current));
-  }
-
-  if (records.length > maxEntries) {
-    throw new PreviewLimitError("压缩包文件数量超过预览限制");
-  }
-
-  return buildEntriesAndSummary(records);
-}
-
-function parseTechnicalListStreaming(text, maxEntries) {
   const summary = {
     fileCount: 0,
     directoryCount: 0,
@@ -174,45 +154,51 @@ function parseTechnicalListStreaming(text, maxEntries) {
   let foundSeparator = false;
   let entryCount = 0;
 
-  const processLine = (line) => {
-    const trimmed = line.endsWith("\r") ? line.slice(0, -1) : line;
-    if (!foundSeparator) {
-      if (trimmed.trim() === "----------") {
-        foundSeparator = true;
-      }
+  const commitRecord = () => {
+    if (!recordLines.length) {
       return;
     }
-    if (trimmed === "") {
-      if (recordLines.length) {
-        const record = parseRecord(recordLines);
-        recordLines = [];
-        if (record.Path) {
-          entryCount += 1;
-          if (entryCount > maxEntries) {
-            throw new PreviewLimitError("压缩包文件数量超过预览限制");
-          }
-          const entry = buildEntry(record);
-          entries.push(entry);
-          updateSummary(summary, entry);
-        }
-      }
-      return;
-    }
-    recordLines.push(trimmed);
-  };
-
-  const lines = String(text).split(/\n/);
-  for (const line of lines) {
-    processLine(line);
-  }
-
-  if (recordLines.length && foundSeparator) {
     const record = parseRecord(recordLines);
+    recordLines = [];
     if (record.Path) {
+      entryCount += 1;
+      if (entryCount > maxEntries) {
+        throw new PreviewLimitError("压缩包文件数量超过预览限制");
+      }
       const entry = buildEntry(record);
       entries.push(entry);
       updateSummary(summary, entry);
     }
+  };
+
+  const processLine = (rawLine) => {
+    const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
+    if (!foundSeparator) {
+      if (line.trim() === "----------") {
+        foundSeparator = true;
+      }
+      return;
+    }
+    if (line === "") {
+      commitRecord();
+      return;
+    }
+    recordLines.push(line);
+  };
+
+  let cursor = 0;
+  while (cursor <= raw.length) {
+    const nextNewline = raw.indexOf("\n", cursor);
+    if (nextNewline < 0) {
+      processLine(raw.slice(cursor));
+      break;
+    }
+    processLine(raw.slice(cursor, nextNewline));
+    cursor = nextNewline + 1;
+  }
+
+  if (foundSeparator) {
+    commitRecord();
   }
 
   return { entries, summary };
@@ -246,27 +232,6 @@ function updateSummary(summary, entry) {
     summary.totalSize += entry.size;
   }
   summary.encrypted ||= entry.encrypted;
-}
-
-function buildEntriesAndSummary(records) {
-  const entries = records
-    .filter((record) => record.Path)
-    .map((record) => buildEntry(record));
-
-  const summary = entries.reduce(
-    (result, entry) => {
-      updateSummary(result, entry);
-      return result;
-    },
-    {
-      fileCount: 0,
-      directoryCount: 0,
-      totalSize: 0,
-      encrypted: false,
-    },
-  );
-
-  return { entries, summary };
 }
 
 function createTechnicalListValidator(options = {}) {
@@ -357,6 +322,7 @@ module.exports = {
   DEFAULT_MAX_ENTRIES,
   detectTechnicalListFormat,
   detectTechnicalListProperties,
+  extractTechnicalListComment,
   PreviewLimitError,
   normalizeEntryPath,
   parseTechnicalList,

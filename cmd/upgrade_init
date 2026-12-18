@@ -24,5 +24,11 @@
 
 set -euo pipefail
 
-# 升级前无前置操作，直接放行。
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"
+# shellcheck source=cmd/sync_authorized_paths
+. "${SCRIPT_DIR}/sync_authorized_paths"
+
+# 升级前回收仍在后台运行的 detached 解压任务，避免覆盖运行中二进制。
+stop_active_workers || true
+
 exit 0

@@ -3,36 +3,50 @@
 
     function createCommentManager(state, api) {
         let originalComment = "";
+        let copyResetTimer = null;
+
+        function canEditComment() {
+            return Boolean(
+                state.info
+                && !state.running
+                && !state.previewing
+                && (state.info.partCount || 1) === 1
+                && ["zip", "7z"].includes(state.info.selection?.format),
+            );
+        }
 
         function updateCommentStatus() {
+            state.hasComment = Boolean(originalComment);
             const els = state.elements;
-            if (!els.commentStatus) {
-                return;
+            if (els?.commentStatus) {
+                if (originalComment) {
+                    const preview = originalComment.slice(0, 50).replace(/\r?\n/g, " ");
+                    els.commentStatus.textContent = preview + (originalComment.length > 50 ? "..." : "");
+                    els.commentStatus.classList.add("has-comment");
+                } else {
+                    els.commentStatus.textContent = "无注释";
+                    els.commentStatus.classList.remove("has-comment");
+                }
             }
-            if (originalComment) {
-                const preview = originalComment.slice(0, 50).replace(/\n/g, " ");
-                els.commentStatus.textContent = preview + (originalComment.length > 50 ? "..." : "");
-                els.commentStatus.classList.add("has-comment");
-            } else {
-                els.commentStatus.textContent = "无注释";
-                els.commentStatus.classList.remove("has-comment");
-            }
+            state.onAvailabilityChange?.();
+        }
+
+        function applyCommentFromPreview(commentText) {
+            originalComment = String(commentText || "");
+            updateCommentStatus();
         }
 
         function openCommentDialog() {
             const els = state.elements;
-            if (
-                !state.info
-                || state.running
-                || state.previewing
-                || (state.info.partCount || 1) > 1
-                || !["zip", "7z"].includes(state.info.selection?.format)
-            ) {
+            const editable = canEditComment();
+            if (!editable && !(state.info && originalComment)) {
                 return;
             }
             els.commentError.textContent = "";
             els.commentError.hidden = true;
             els.commentTextarea.value = originalComment;
+            els.commentTextarea.readOnly = !editable;
+            els.saveCommentBtn.hidden = !editable;
             els.commentDialog.hidden = false;
             setTimeout(() => els.commentTextarea.focus(), 0);
         }
@@ -42,15 +56,24 @@
         }
 
         async function loadComment() {
-            if (!state.filePath) {
+            const targetPath = state.filePath;
+            if (!targetPath) {
+                originalComment = "";
+                updateCommentStatus();
                 return;
             }
             try {
                 const result = await api.requestJson(api.apiUrl("comment", {
-                    path: state.filePath,
+                    path: targetPath,
                 }));
+                if (state.filePath !== targetPath) {
+                    return;
+                }
                 originalComment = result.comment || "";
             } catch (error) {
+                if (state.filePath !== targetPath) {
+                    return;
+                }
                 originalComment = "";
             }
             updateCommentStatus();
@@ -59,8 +82,8 @@
         async function saveComment() {
             const els = state.elements;
             const comment = els.commentTextarea.value;
-            if (state.running || state.previewing) {
-                els.commentError.textContent = "解压或体检进行中，暂时不能修改压缩包注释。";
+            if (!canEditComment()) {
+                els.commentError.textContent = "当前压缩包处于只读或任务运行状态，暂时不能修改压缩包注释。";
                 els.commentError.hidden = false;
                 return;
             }
@@ -74,6 +97,7 @@
                     comment,
                 });
                 originalComment = comment;
+                updateCommentStatus();
                 closeCommentDialog();
             } catch (error) {
                 els.commentError.textContent = error.message || "保存失败";
@@ -91,7 +115,9 @@
                 return;
             }
             try {
-                if (navigator.clipboard && navigator.clipboard.writeText) {
+                if (typeof root.CHzipPreview?.copyTextToClipboard === "function") {
+                    await root.CHzipPreview.copyTextToClipboard(text);
+                } else if (navigator.clipboard && navigator.clipboard.writeText) {
                     await navigator.clipboard.writeText(text);
                 } else {
                     const textarea = document.createElement("textarea");
@@ -103,10 +129,13 @@
                     document.execCommand("copy");
                     textarea.remove();
                 }
-                const originalText = els.commentCopyBtn.textContent;
+                if (copyResetTimer) {
+                    clearTimeout(copyResetTimer);
+                }
                 els.commentCopyBtn.textContent = "已复制";
-                setTimeout(() => {
-                    els.commentCopyBtn.textContent = originalText;
+                copyResetTimer = setTimeout(() => {
+                    copyResetTimer = null;
+                    els.commentCopyBtn.textContent = "复制";
                 }, 1500);
             } catch {
                 // Ignore copy errors
@@ -114,6 +143,7 @@
         }
 
         return {
+            applyCommentFromPreview,
             closeCommentDialog,
             copyComment,
             loadComment,

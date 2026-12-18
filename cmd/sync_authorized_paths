@@ -41,20 +41,59 @@ _chzip_resolve_node_bin() {
     command -v node 2>/dev/null || true
 }
 
-# 生成快照日志的存放目录，并把 node 输出追加写入日志。
+# 生成快照日志的存放目录（子 shell 内收紧 umask，避免污染调用方 shell）。
 # $1 = 日志目录；失败（目录建不出来）返回 1。
 _chzip_prepare_log_dir() {
-    umask 077
-    mkdir -p "$1" 2>/dev/null
+    (
+        umask 077
+        mkdir -p "$1" 2>/dev/null
+    )
 }
 
-# 快照落盘后收紧属主与权限：仅 chzip 用户可读写（0600）。
-# 属主/权限调整失败不视为致命（首次安装时用户可能尚未就绪），静默忽略。
-_chzip_harden_snapshot_perms() {
+# 快照与日志落盘后收紧属主与权限：仅 chzip 用户可访问。
+# 安装/升级钩子可能由 root 触发，若只 chown 快照文件而遗漏 logs 目录，
+# 后续以 chzip 身份运行的 CGI 进程将因 EACCES 无法写入诊断日志。
+_chzip_harden_runtime_perms() {
     local snapshot="$1"
-    [ -f "${snapshot}" ] || return 0
-    chown chzip:chzip "${snapshot}" 2>/dev/null || true
-    chmod 600 "${snapshot}" 2>/dev/null || true
+    local log_dir="${2:-}"
+    local log_file="${3:-}"
+    if [ -d "${log_dir}" ]; then
+        chown chzip:chzip "${log_dir}" 2>/dev/null || true
+        chmod 700 "${log_dir}" 2>/dev/null || true
+    fi
+    if [ -f "${log_file}" ]; then
+        chown chzip:chzip "${log_file}" 2>/dev/null || true
+        chmod 600 "${log_file}" 2>/dev/null || true
+    fi
+    if [ -f "${snapshot}" ]; then
+        chown chzip:chzip "${snapshot}" 2>/dev/null || true
+        chmod 600 "${snapshot}" 2>/dev/null || true
+    fi
+    return 0
+}
+
+# 停用 / 升级 / 卸载前回收仍在后台运行的 detached 解压 worker 进程组，
+# 并擦除残留临时密码文件，防止卸载删除运行目录时 7zzs 仍在写盘。
+stop_active_workers() {
+    local node_bin
+    node_bin="$(_chzip_resolve_node_bin)"
+    if [ -z "${node_bin}" ]; then
+        return 0
+    fi
+    local app_dest="${TRIM_APPDEST:-/var/apps/CHzip/target}"
+    local stop_script="${app_dest}/server/api.js"
+    if [ ! -f "${stop_script}" ]; then
+        local script_dir
+        script_dir="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd -P)"
+        local candidate="${script_dir%/cmd}/app/server/api.js"
+        if [ -f "${candidate}" ]; then
+            stop_script="${candidate}"
+        fi
+    fi
+    if [ ! -f "${stop_script}" ]; then
+        return 0
+    fi
+    "${node_bin}" "${stop_script}" --stop-all >/dev/null 2>&1 || true
     return 0
 }
 
@@ -80,8 +119,11 @@ sync_authorized_paths() {
     fi
 
     _chzip_prepare_log_dir "${log_dir}" || return 1
-    "${node_bin}" "${sync_script}" >>"${log_file}" 2>&1 || return 1
+    (
+        umask 077
+        "${node_bin}" "${sync_script}" >>"${log_file}" 2>&1
+    ) || return 1
 
-    _chzip_harden_snapshot_perms "${snapshot_file}"
+    _chzip_harden_runtime_perms "${snapshot_file}" "${log_dir}" "${log_file}"
     return 0
 }

@@ -347,6 +347,7 @@ function runSevenZipSync(tool, args, options = {}) {
       : undefined,
     timeout: options.timeout || TIMEOUTS.SEVENZIP_SYNC_MS,
     maxBuffer: options.maxBuffer || LIMITS.MAX_PREVIEW_OUTPUT_BYTES,
+    killSignal: options.killSignal,
     windowsHide: true,
   });
   // encoding 为 null 时 stdout/stderr 是 Buffer：直接塞进模板字符串会走

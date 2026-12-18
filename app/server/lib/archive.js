@@ -471,19 +471,28 @@ function isSupportedPartNumber(value) {
 //   total     —— 1..min(end, MAX_VOLUME_NUMBER) 区间内的缺失总数
 //   truncated —— 是否被截断（枚举数量或分卷号上界任一触发）
 function missingRange(present, start, end) {
-  const values = new Set(present);
-  const missing = [];
   const boundedEnd = Math.min(end, MAX_VOLUME_NUMBER);
+  const values = [...new Set(present)]
+    .filter((value) => Number.isSafeInteger(value) && value >= start && value <= boundedEnd)
+    .sort((a, b) => a - b);
+  const missing = [];
   let total = 0;
-  for (let value = start; value <= boundedEnd; value += 1) {
-    if (values.has(value)) {
-      continue;
+  const appendGap = (from, to) => {
+    if (to < from) {
+      return;
     }
-    total += 1;
-    if (missing.length < MAX_MISSING_ENUM) {
+    total += to - from + 1;
+    const remaining = MAX_MISSING_ENUM - missing.length;
+    for (let value = from; value < from + remaining && value <= to; value += 1) {
       missing.push(value);
     }
+  };
+  let next = start;
+  for (const value of values) {
+    appendGap(next, value - 1);
+    next = value + 1;
   }
+  appendGap(next, boundedEnd);
   return {
     values: missing,
     total,
@@ -491,19 +500,7 @@ function missingRange(present, start, end) {
   };
 }
 
-const REGEX_CACHE = new Map();
-
-function getCachedRegExp(pattern, flags) {
-  const key = `${pattern}:${flags}`;
-  let regex = REGEX_CACHE.get(key);
-  if (!regex) {
-    regex = new RegExp(pattern, flags);
-    REGEX_CACHE.set(key, regex);
-  }
-  return regex;
-}
-
-function collectVolumeNames(selection, directoryNames) {
+function collectVolumeNames(selection, directoryNames, directoryNameIndex = null) {
   if (!selection) {
     return {
       names: [],
@@ -514,16 +511,19 @@ function collectVolumeNames(selection, directoryNames) {
     };
   }
 
-  if (selection.kind === "split") {
+  if (selection.kind === "split" || selection.kind === "rar-parts") {
     const escaped = escapeRegExp(selection.seriesStem);
-    const matcher = getCachedRegExp(`^${escaped}\\.(\\d{3,})$`, "i");
+    const matcher = selection.kind === "split"
+      ? new RegExp(`^${escaped}\\.(\\d+)$`, "i")
+      : new RegExp(`^${escaped}\\.part(\\d+)\\.rar$`, "i");
     const matches = directoryNames
       .map((name) => {
         const match = name.match(matcher);
-        return match ? { name, part: Number(match[1]) } : null;
+        return match ? { name, part: Number(match[1]), width: match[1].length } : null;
       })
-      .filter(Boolean)
+      .filter((entry) => entry && isSupportedPartNumber(entry.part))
       .sort((a, b) => a.part - b.part || a.name.localeCompare(b.name));
+    assertConsistentMatches(matches, selection.partWidth);
     const maxPart = matches.length ? matches.at(-1).part : 0;
     const missing = missingRange(matches.map((entry) => entry.part), 1, maxPart);
     return {
@@ -531,28 +531,7 @@ function collectVolumeNames(selection, directoryNames) {
       missingParts: missing.values,
       missingTotal: missing.total,
       missingTruncated: missing.truncated,
-      firstVolumeName: resolveActualName(directoryNames, selection.firstVolumeName),
-    };
-  }
-
-  if (selection.kind === "rar-parts") {
-    const escaped = escapeRegExp(selection.seriesStem);
-    const matcher = getCachedRegExp(`^${escaped}\\.part(\\d+)\\.rar$`, "i");
-    const matches = directoryNames
-      .map((name) => {
-        const match = name.match(matcher);
-        return match ? { name, part: Number(match[1]) } : null;
-      })
-      .filter(Boolean)
-      .sort((a, b) => a.part - b.part || a.name.localeCompare(b.name));
-    const maxPart = matches.length ? matches.at(-1).part : 0;
-    const missing = missingRange(matches.map((entry) => entry.part), 1, maxPart);
-    return {
-      names: matches.map((entry) => entry.name),
-      missingParts: missing.values,
-      missingTotal: missing.total,
-      missingTruncated: missing.truncated,
-      firstVolumeName: resolveActualName(directoryNames, selection.firstVolumeName),
+      firstVolumeName: resolveActualName(directoryNames, selection.firstVolumeName, directoryNameIndex),
     };
   }
 
@@ -563,25 +542,26 @@ function collectVolumeNames(selection, directoryNames) {
   let lowerCaseIndex = null;
   const getLowerCaseIndex = () => {
     if (!lowerCaseIndex) {
-      lowerCaseIndex = new Set(directoryNames.map((name) => name.toLowerCase()));
+      lowerCaseIndex = directoryNameIndex || new Set(directoryNames.map((name) => name.toLowerCase()));
     }
     return lowerCaseIndex;
   };
 
   if (selection.format === "zip" && /\.zip$/i.test(selection.firstVolumeName)) {
     const escaped = escapeRegExp(stem);
-    const matcher = getCachedRegExp(`^${escaped}\\.z(\\d{2,})$`, "i");
+    const matcher = new RegExp(`^${escaped}\\.z(\\d+)$`, "i");
     const parts = directoryNames
       .map((name) => {
         const match = name.match(matcher);
-        return match ? { name, part: Number(match[1]) } : null;
+        return match ? { name, part: Number(match[1]), width: match[1].length } : null;
       })
-      .filter(Boolean)
+      .filter((entry) => entry && isSupportedPartNumber(entry.part))
       .sort((a, b) => a.part - b.part || a.name.localeCompare(b.name));
     if (parts.length) {
+      assertConsistentMatches(parts, selection.partWidth || parts[0].width);
       const maxPart = parts.at(-1).part;
       const mainName = `${stem}.zip`;
-      const actualMainName = resolveActualName(directoryNames, mainName);
+      const actualMainName = resolveActualName(directoryNames, mainName, directoryNameIndex);
       const missing = missingRange(parts.map((entry) => entry.part), 1, maxPart);
       return {
         names: [...parts.map((entry) => entry.name), actualMainName]
@@ -596,18 +576,22 @@ function collectVolumeNames(selection, directoryNames) {
 
   if (selection.format === "rar" && /\.rar$/i.test(selection.firstVolumeName)) {
     const escaped = escapeRegExp(stem);
-    const matcher = getCachedRegExp(`^${escaped}\\.r(\\d{2,})$`, "i");
+    const matcher = new RegExp(`^${escaped}\\.r(\\d+)$`, "i");
     const parts = directoryNames
       .map((name) => {
         const match = name.match(matcher);
-        return match ? { name, part: Number(match[1]) } : null;
+        return match ? { name, part: Number(match[1]), width: match[1].length } : null;
       })
-      .filter(Boolean)
+      .filter((entry) => entry
+        && Number.isSafeInteger(entry.part)
+        && entry.part >= 0
+        && entry.part + 2 <= MAX_VOLUME_NUMBER)
       .sort((a, b) => a.part - b.part || a.name.localeCompare(b.name));
     if (parts.length) {
+      assertConsistentMatches(parts, selection.partWidth || parts[0].width);
       const maxPart = parts.at(-1).part;
       const mainName = `${stem}.rar`;
-      const actualMainName = resolveActualName(directoryNames, mainName);
+      const actualMainName = resolveActualName(directoryNames, mainName, directoryNameIndex);
       const missing = missingRange(parts.map((entry) => entry.part), 0, maxPart);
       return {
         names: [actualMainName, ...parts.map((entry) => entry.name)]
@@ -620,20 +604,45 @@ function collectVolumeNames(selection, directoryNames) {
     }
   }
 
-  const selectedName = directoryNames.find(
-    (name) => name.toLowerCase() === selection.basename.toLowerCase(),
-  );
+  const selectedName = resolveActualName(directoryNames, selection.basename, directoryNameIndex);
+  const selectedExists = selectedName.toLowerCase() === selection.basename.toLowerCase()
+    && (directoryNameIndex
+      ? directoryNameIndex.has(selectedName.toLowerCase())
+      : true);
   return {
-    names: selectedName ? [selectedName] : [],
+    names: selectedExists ? [selectedName] : [],
     missingParts: [],
     missingTotal: 0,
     missingTruncated: false,
-    firstVolumeName: resolveActualName(directoryNames, selection.firstVolumeName),
+    firstVolumeName: resolveActualName(directoryNames, selection.firstVolumeName, directoryNameIndex),
   };
 }
 
-function resolveActualName(directoryNames, expectedName) {
+function assertConsistentMatches(matches, expectedWidth) {
+  const seenParts = new Map();
+  for (const match of matches) {
+    const previous = seenParts.get(match.part);
+    if (previous) {
+      const error = new Error(`检测到重复的分卷序号：${previous}、${match.name}`);
+      error.code = "VOLUME_CONFLICT";
+      error.details = { conflictNames: [previous, match.name], partNumber: match.part };
+      throw error;
+    }
+    if (match.width !== expectedWidth) {
+      const error = new Error(`分卷编号位数不一致：${match.name}（应为 ${expectedWidth} 位）`);
+      error.code = "VOLUME_CONFLICT";
+      error.details = { conflictName: match.name, expectedWidth };
+      throw error;
+    }
+    seenParts.set(match.part, match.name);
+  }
+}
+
+function resolveActualName(directoryNames, expectedName, directoryNameIndex = null) {
   const expectedLower = String(expectedName || "").toLowerCase();
+  if (directoryNameIndex) {
+    return directoryNameIndex.get(expectedLower) || expectedName;
+  }
   return directoryNames.find((name) => name.toLowerCase() === expectedLower)
     || expectedName;
 }

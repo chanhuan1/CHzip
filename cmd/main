@@ -41,8 +41,9 @@ do_start() {
     return 0
 }
 
-# stop：无守护进程，没有需要停止的对象。
+# stop：无常驻守护进程，但需回收仍在后台运行的 detached 解压任务。
 do_stop() {
+    stop_active_workers || true
     return 0
 }
 

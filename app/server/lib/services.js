@@ -33,6 +33,7 @@ const {
 const {
   detectTechnicalListFormat,
   detectTechnicalListProperties,
+  extractTechnicalListComment,
   normalizeEntryPath,
   parseTechnicalList,
 } = require("./preview");
@@ -334,6 +335,9 @@ function createServices(options = {}) {
       if (!job || TERMINAL_STATUSES.has(job.status)) {
         continue;
       }
+      if (typeof store.isJobLikelyAlive === "function" && !store.isJobLikelyAlive(job)) {
+        continue;
+      }
       const jobPaths = [
         job.archivePath,
         ...(job.sourceFingerprint || []).map((source) => source.path),
@@ -369,6 +373,9 @@ function createServices(options = {}) {
         || TERMINAL_STATUSES.has(job.status)
         || !job.outputDir
       ) {
+        continue;
+      }
+      if (typeof store.isJobLikelyAlive === "function" && !store.isJobLikelyAlive(job)) {
         continue;
       }
       let current;
@@ -507,6 +514,30 @@ function createServices(options = {}) {
     return job;
   }
 
+  function compareQueueOrder(a, b) {
+    return String(a.createdAt || "").localeCompare(String(b.createdAt || ""))
+      || String(a.id || "").localeCompare(String(b.id || ""));
+  }
+
+  function computeQueueAheadFromList(targetJob, jobs) {
+    if (!targetJob || targetJob.status !== "queued" || targetJob.workerPid) {
+      return null;
+    }
+    let ahead = 0;
+    for (const other of jobs || []) {
+      if (!other || other.id === targetJob.id) {
+        continue;
+      }
+      if (other.status !== "queued" || other.workerPid || other.cancelRequestedAt) {
+        continue;
+      }
+      if (compareQueueOrder(other, targetJob) < 0) {
+        ahead += 1;
+      }
+    }
+    return ahead;
+  }
+
   // 计算指定 queued job 在「等待唤起」队列里前面还有多少个。
   // F6：test 与 extract 共用同一并发池和同一队列（避免两套并发模型），
   // 位次统计不再按 kind 过滤——排在任何 queued 任务之后都要计数。
@@ -514,23 +545,25 @@ function createServices(options = {}) {
     if (!targetJob || targetJob.status !== "queued" || targetJob.workerPid) {
       return null;
     }
-    let ahead = 0;
+    const jobs = [];
     for (const name of fs.readdirSync(store.jobsDir)) {
       if (!/^[a-f0-9]{32}\.json$/.test(name)) {
         continue;
       }
-      const other = store.read(name.slice(0, -5));
-      if (!other || other.id === targetJob.id) {
-        continue;
-      }
-      if (other.status !== "queued" || other.workerPid || other.cancelRequestedAt) {
-        continue;
-      }
-      if (String(other.createdAt || "") < String(targetJob.createdAt || "")) {
-        ahead += 1;
+      const other = typeof store.readSafe === "function"
+        ? store.readSafe(name.slice(0, -5))
+        : (() => {
+          try {
+            return store.read(name.slice(0, -5));
+          } catch (error) {
+            return null;
+          }
+        })();
+      if (other) {
+        jobs.push(other);
       }
     }
-    return ahead;
+    return computeQueueAheadFromList(targetJob, jobs);
   }
 
   // 顺带唤起：扫 jobs 找到仍在 queued（无 workerPid、无 cancelRequestedAt）的
@@ -563,7 +596,7 @@ function createServices(options = {}) {
         if (!pending.length) {
           return;
         }
-        pending.sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
+        pending.sort(compareQueueOrder);
         for (const job of pending) {
           if (store.countActive({
             includeStartingQueued: false,
@@ -827,6 +860,7 @@ function createServices(options = {}) {
         passwordRequired,
         passwordVerified,
         solid: properties.solid,
+        comment: extractTechnicalListComment(result.stdout),
       };
     });
   }
@@ -969,7 +1003,6 @@ function createServices(options = {}) {
                 sourceFingerprint: extractFingerprint,
                 entryCount: previewResult.entries.length,
                 format: previewResult.format,
-                entryPaths: previewResult.entries.map((entry) => entry.path),
               }
               : undefined,
           });
@@ -1296,8 +1329,7 @@ function createServices(options = {}) {
       cwd: archive.directory,
       maxBuffer: 8 * 1024 * 1024,
     });
-    const commentMatch = listResult.stdout.match(/Comment\s*=\s*([\s\S]*?)(?=\n\s*\n|\n[A-Z]|\s*$)/i);
-    return { comment: commentMatch ? commentMatch[1].trim() : "" };
+    return { comment: extractTechnicalListComment(listResult.stdout) };
   }
 
   function listJobs() {
@@ -1311,7 +1343,7 @@ function createServices(options = {}) {
     const history = [];
     for (const job of jobs) {
       const item = toJobView(job);
-      item.queueAhead = computeQueueAhead(job);
+      item.queueAhead = computeQueueAheadFromList(job, jobs);
       if (TERMINAL_STATUSES.has(job.status)) {
         history.push(item);
       } else {
@@ -1330,6 +1362,11 @@ function createServices(options = {}) {
 
   async function previewFile(input) {
     const archive = info(input);
+    if (archiveHasMissingVolumes(archive)) {
+      const error = new Error(archive.warnings[0]);
+      error.code = "MISSING_VOLUME";
+      throw attachMissingDetails(error, archive);
+    }
     const rawTargetPath = input.targetPath;
     if (!rawTargetPath) {
       throw new Error("未指定预览文件路径");
@@ -1339,83 +1376,85 @@ function createServices(options = {}) {
     const selectionFile = path.join(previewDir, "selection.txt");
     fs.writeFileSync(selectionFile, targetPath, { encoding: "utf8", mode: 0o600 });
     try {
-      // 走 runSync（= runSevenZipSync）而不是裸 spawnSync：自动带上超时与
-      // 统一的错误分类。此前这里直接调 spawnSync，唯一原因是要 encoding:null
-      // 拿二进制（图片预览），代价是把超时一起漏掉了 —— 固实（solid）压缩包
-      // 取出单个文件必须解压整包，没有超时就会一直占满一个核。
-      // 现在 runSevenZipSync 支持 encoding 选项，两者可以兼得。
-      let result;
-      try {
-        result = runSyncWithZipPasswordFallback(
-          archive.tool,
-          buildStdoutExtractArgs(archive.selection, {
-            archivePath: archive.filePath,
-            password: input.password || "",
-            codePage: input.codePage || "auto",
-            selectionFile,
-          }),
-          {
-            cwd: archive.directory,
-            maxBuffer: maxPreviewFileBytes,
-            encoding: null,
-            timeout: previewFileTimeoutMs,
-            // 超时后必须真的把 7z 杀掉，否则它会在后台继续烧 CPU。
-            killSignal: "SIGKILL",
-            password: input.password || "",
-          },
-          archive.selection.format,
-          input.password || "",
-        );
-      } catch (previewError) {
-        // spawnSync 超时会给出 ETIMEDOUT（此时子进程已按 killSignal 被杀）。
-        if (previewError.code === "ETIMEDOUT") {
-          // 秒数格式化：45s 显示「45 秒」；不足 10s 保留一位小数，
-          // 免得短超时（如单测里的 300ms）在文案里显示成「0 秒」。
-          const timeoutSeconds = previewFileTimeoutMs / 1000;
-          const secondsText = timeoutSeconds >= 10
-            ? String(Math.round(timeoutSeconds))
-            : String(Math.round(timeoutSeconds * 10) / 10);
-          const error = new Error(
-            `预览该文件已超过 ${secondsText} 秒，已中止：此压缩包很可能是固实（solid）压缩，`
-            + "取出其中任一文件都需先解压整个包，耗时与压缩包体积成正比（与目标文件大小无关）。"
-            + "建议直接解压后再查看。",
+      // 嵌套 TAR（.tar.gz/.tar.bz2/.tar.xz/.tar.zst/.tgz）需先经 withPreparedArchive
+      // 解出内层 .tar 再按内部路径提取单文件，否则对包外层直接 -i@ 只会输出空字节。
+      return withPreparedArchive(archive, input, (preparedArchive) => {
+        const nestedPrepared = preparedArchive !== archive;
+        const effectivePassword = nestedPrepared ? "" : (input.password || "");
+        const effectiveCodePage = nestedPrepared ? "auto" : (input.codePage || "auto");
+        let result;
+        try {
+          result = runSyncWithZipPasswordFallback(
+            preparedArchive.tool,
+            buildStdoutExtractArgs(preparedArchive.selection, {
+              archivePath: preparedArchive.filePath,
+              password: effectivePassword,
+              codePage: effectiveCodePage,
+              selectionFile,
+            }),
+            {
+              cwd: preparedArchive.directory,
+              maxBuffer: maxPreviewFileBytes,
+              encoding: null,
+              timeout: previewFileTimeoutMs,
+              // 超时后必须真的把 7z 杀掉，否则它会在后台继续烧 CPU。
+              killSignal: "SIGKILL",
+              password: effectivePassword,
+            },
+            preparedArchive.selection.format,
+            effectivePassword,
           );
-          error.code = "PREVIEW_TIMEOUT";
-          throw error;
+        } catch (previewError) {
+          // spawnSync 超时会给出 ETIMEDOUT（此时子进程已按 killSignal 被杀）。
+          if (previewError.code === "ETIMEDOUT") {
+            // 秒数格式化：45s 显示「45 秒」；不足 10s 保留一位小数，
+            // 免得短超时（如单测里的 300ms）在文案里显示成「0 秒」。
+            const timeoutSeconds = previewFileTimeoutMs / 1000;
+            const secondsText = timeoutSeconds >= 10
+              ? String(Math.round(timeoutSeconds))
+              : String(Math.round(timeoutSeconds * 10) / 10);
+            const error = new Error(
+              `预览该文件已超过 ${secondsText} 秒，已中止：此压缩包很可能是固实（solid）压缩，`
+              + "取出其中任一文件都需先解压整个包，耗时与压缩包体积成正比（与目标文件大小无关）。"
+              + "建议直接解压后再查看。",
+            );
+            error.code = "PREVIEW_TIMEOUT";
+            throw error;
+          }
+          // maxBuffer 触顶时 runSevenZipSync 转成 PREVIEW_LIMIT；
+          // 这里换成更具体的 PREVIEW_TOO_LARGE，前端才能提示"文件太大"。
+          if (previewError.code === "PREVIEW_LIMIT") {
+            const limitMiB = Math.round(maxPreviewFileBytes / 1024 / 1024);
+            const error = new Error(`文件超过预览上限（${limitMiB} MiB），无法预览`);
+            error.code = "PREVIEW_TOO_LARGE";
+            throw error;
+          }
+          throw previewError;
         }
-        // maxBuffer 触顶时 runSevenZipSync 转成 PREVIEW_LIMIT；
-        // 这里换成更具体的 PREVIEW_TOO_LARGE，前端才能提示"文件太大"。
-        if (previewError.code === "PREVIEW_LIMIT") {
-          const limitMiB = Math.round(maxPreviewFileBytes / 1024 / 1024);
-          const error = new Error(`文件超过预览上限（${limitMiB} MiB），无法预览`);
-          error.code = "PREVIEW_TOO_LARGE";
-          throw error;
+        // runSevenZipSync 在 encoding:null 下回传 Buffer；这里加一层防御，
+        // 万一将来有人改成 utf8，也不会静默产出内容错误的预览。
+        const output = Buffer.isBuffer(result.stdout)
+          ? result.stdout
+          : Buffer.from(String(result.stdout || ""), "utf8");
+        const isImage = /\.(png|jpe?g|gif|bmp|webp|ico|tiff?)$/i.test(targetPath);
+        // F11：PDF 与图片走同一条 base64 路径 —— 前端拿到后装进
+        // <iframe src=blob:...> 交给浏览器内置 PDF 查看器渲染，避免引入
+        // pdf.js 这类新依赖。体积仍受 maxPreviewFileBytes（默认 12 MiB）封顶；
+        // 超出的 PDF 走 PREVIEW_TOO_LARGE，前端在 previewFile 里转成明确提示。
+        const isPdf = /\.pdf$/i.test(targetPath);
+        if (isImage || isPdf) {
+          return {
+            content: output.toString("base64"),
+            fileName: path.basename(targetPath),
+            encoding: "base64",
+          };
         }
-        throw previewError;
-      }
-      // runSevenZipSync 在 encoding:null 下回传 Buffer；这里加一层防御，
-      // 万一将来有人改成 utf8，也不会静默产出内容错误的预览。
-      const output = Buffer.isBuffer(result.stdout)
-        ? result.stdout
-        : Buffer.from(String(result.stdout || ""), "utf8");
-      const isImage = /\.(png|jpe?g|gif|bmp|webp|ico|tiff?)$/i.test(targetPath);
-      // F11：PDF 与图片走同一条 base64 路径 —— 前端拿到后装进
-      // <iframe src=blob:...> 交给浏览器内置 PDF 查看器渲染，避免引入
-      // pdf.js 这类新依赖。体积仍受 maxPreviewFileBytes（默认 12 MiB）封顶；
-      // 超出的 PDF 走 PREVIEW_TOO_LARGE，前端在 previewFile 里转成明确提示。
-      const isPdf = /\.pdf$/i.test(targetPath);
-      if (isImage || isPdf) {
         return {
-          content: output.toString("base64"),
+          content: output.toString("utf8"),
           fileName: path.basename(targetPath),
-          encoding: "base64",
+          encoding: "utf8",
         };
-      }
-      return {
-        content: output.toString("utf8"),
-        fileName: path.basename(targetPath),
-        encoding: "utf8",
-      };
+      });
     } finally {
       fs.rmSync(previewDir, { recursive: true, force: true });
     }

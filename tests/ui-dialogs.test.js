@@ -150,3 +150,36 @@ test("recognized volumes default to expanded and empty volumes stay closed", () 
         }
     }
 });
+
+test("opening a later split volume explains the first-volume redirect", () => {
+    const elements = {
+        archiveType: {},
+        archiveTitle: {},
+        filePath: {},
+        partCount: {},
+        warningList: { hidden: true, textContent: "" },
+        volumeList: { replaceChildren() {}, append() {} },
+        volumeCount: {},
+        volumeDetails: { open: false },
+        toolStatus: {},
+        selectedDirectoryPath: {},
+        outputPreview: {},
+    };
+    const state = { elements, selectedDirectory: "" };
+
+    DIALOGS.renderInfo({
+        filePath: "/vol1/share/BEN.7z.001",
+        fileName: "BEN.7z.001",
+        selectedFilePath: "/vol1/share/BEN.7z.002",
+        selectedFileName: "BEN.7z.002",
+        partCount: 3,
+        parts: [],
+        warnings: [],
+        tool: { source: "bundled", path: "/var/apps/CHzip/7zzs" },
+        selection: { kind: "split", format: "7z" },
+    }, state);
+
+    assert.equal(elements.warningList.hidden, false);
+    assert.match(elements.warningList.textContent, /从后续分卷 BEN\.7z\.002 进入/);
+    assert.match(elements.warningList.textContent, /首卷 BEN\.7z\.001/);
+});

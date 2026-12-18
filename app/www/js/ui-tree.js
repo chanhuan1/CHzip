@@ -1,21 +1,6 @@
 (function (root) {
     "use strict";
 
-    function formatSize(size) {
-        if (!Number.isFinite(Number(size))) {
-            return "-";
-        }
-        const units = ["B", "KB", "MB", "GB", "TB"];
-        let value = Number(size);
-        let unit = 0;
-        while (value >= 1024 && unit < units.length - 1) {
-            value /= 1024;
-            unit += 1;
-        }
-        const digits = value >= 10 || unit === 0 ? 0 : 1;
-        return `${value.toFixed(digits)} ${units[unit]}`;
-    }
-
     // 大小列拆成「数字 + 单位」两部分：数字用主色保证可读，
     // 单位用 muted 浅色降低视觉噪音。返回 null 表示无有效大小。
     function splitSize(size) {
@@ -31,6 +16,11 @@
         }
         const digits = value >= 10 || unit === 0 ? 0 : 1;
         return { value: value.toFixed(digits), unit: units[unit] };
+    }
+
+    function formatSize(size) {
+        const parts = splitSize(size);
+        return parts ? `${parts.value} ${parts.unit}` : "-";
     }
 
     function renderSizeInto(el, size) {
@@ -62,6 +52,9 @@
     }
 
     function fileTypeLabel(name, isDirectory = false) {
+        if (typeof root.CHzipTree?.fileTypeLabel === "function") {
+            return root.CHzipTree.fileTypeLabel(name, isDirectory);
+        }
         if (isDirectory) {
             return "文件夹";
         }
@@ -76,6 +69,94 @@
             TIF: "TIFF",
         };
         return aliases[extension] || extension.slice(0, 8);
+    }
+
+    const SORT_COLUMN_LABELS = {
+        name: "名称",
+        modified: "修改时间",
+        type: "类型",
+        size: "大小",
+    };
+
+    function getTreeSort(state) {
+        const current = state?.treeSort;
+        const key = current && SORT_COLUMN_LABELS[current.key] ? current.key : "name";
+        const direction = current?.direction === "desc" ? "desc" : "asc";
+        return { key, direction };
+    }
+
+    function syncSortHeader(state) {
+        const header = state?.elements?.treeColumnHeader;
+        if (!header || typeof header.querySelectorAll !== "function") {
+            return;
+        }
+        const { key, direction } = getTreeSort(state);
+        const dirText = direction === "desc" ? "降序" : "升序";
+        const buttons = header.querySelectorAll(".tree-col-btn[data-sort-key]");
+        for (const button of buttons) {
+            const colKey = button.dataset?.sortKey || button.getAttribute?.("data-sort-key") || "";
+            const label = SORT_COLUMN_LABELS[colKey] || colKey;
+            const active = colKey === key;
+            button.classList?.toggle("is-sorted", active);
+            if (active) {
+                if (button.dataset) {
+                    button.dataset.sortDir = direction;
+                }
+                button.setAttribute?.("data-sort-dir", direction);
+                button.setAttribute?.("aria-pressed", "true");
+                button.setAttribute?.("aria-label", `按${label}排序（当前${dirText}）`);
+                button.title = `点击切换为${direction === "desc" ? "升序" : "降序"}`;
+            } else {
+                if (button.dataset) {
+                    delete button.dataset.sortDir;
+                }
+                button.removeAttribute?.("data-sort-dir");
+                button.setAttribute?.("aria-pressed", "false");
+                button.setAttribute?.("aria-label", `按${label}排序`);
+                const defaultDesc = colKey === "size" || colKey === "modified";
+                button.title = defaultDesc ? `按${label}降序排序` : `按${label}升序排序`;
+            }
+        }
+    }
+
+    function setTreeSort(key, state, treeApi) {
+        if (!SORT_COLUMN_LABELS[key] || !state?.previewReady || state.previewLimited) {
+            return;
+        }
+        const current = getTreeSort(state);
+        let direction;
+        if (current.key === key) {
+            direction = current.direction === "asc" ? "desc" : "asc";
+        } else {
+            direction = typeof treeApi?.defaultSortDirection === "function"
+                ? treeApi.defaultSortDirection(key)
+                : (key === "size" || key === "modified" ? "desc" : "asc");
+        }
+        state.treeSort = { key, direction };
+        if (state.elements?.fileTree) {
+            state.elements.fileTree.scrollTop = 0;
+        }
+        syncSortHeader(state);
+        renderTree(state, treeApi);
+    }
+
+    const boundSortHeaders = new WeakSet();
+
+    function initColumnSort(state, treeApi) {
+        const header = state?.elements?.treeColumnHeader;
+        syncSortHeader(state);
+        if (!header || typeof header.addEventListener !== "function" || boundSortHeaders.has(header)) {
+            return;
+        }
+        boundSortHeaders.add(header);
+        header.addEventListener("click", (event) => {
+            const button = event.target?.closest?.(".tree-col-btn[data-sort-key]");
+            if (!button || button.disabled) {
+                return;
+            }
+            const key = button.dataset?.sortKey || button.getAttribute?.("data-sort-key") || "";
+            setTreeSort(key, state, treeApi);
+        });
     }
 
     // 用内联 SVG 代替原先 CSS 画的圆角方框：文件夹与文件都是实心双色调，
@@ -137,11 +218,21 @@
     };
 
     function getFileCategory(filename) {
-        const lastDot = String(filename || "").lastIndexOf(".");
+        const normalized = String(filename || "").replace(/\\/g, "/");
+        const base = normalized.slice(normalized.lastIndexOf("/") + 1).toLowerCase();
+        if (["dockerfile", "makefile", "gnumakefile", "cmakelists.txt", "procfile", "gemfile", "rakefile", "vagrantfile", "caddyfile", "justfile"].includes(base)
+            || base.startsWith("dockerfile.")
+            || base.startsWith(".env.")) {
+            return "code";
+        }
+        if (["readme", "license", "licence", "copying", "changelog", "authors", "contributors", "notice"].includes(base)) {
+            return "doc";
+        }
+        const lastDot = base.lastIndexOf(".");
         if (lastDot < 0) {
             return "file";
         }
-        const ext = filename.slice(lastDot).toLowerCase();
+        const ext = base.slice(lastDot);
         if ([".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs", ".json", ".html", ".htm", ".css", ".scss", ".less",
             ".py", ".java", ".c", ".h", ".cpp", ".hpp", ".cc", ".cs", ".go", ".rs", ".php", ".rb", ".sh",
             ".bash", ".zsh", ".sql", ".xml", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf", ".lua", ".vim",
@@ -168,6 +259,12 @@
         }
         return "file";
     }
+
+    // 折叠/展开箭头矢量图标：替代裸文本字符 "›"，各平台居中与线宽一致。
+    const CHEVRON_ICON = '<svg viewBox="0 0 12 12" focusable="false" aria-hidden="true">'
+        + '<path d="M4.2 2.5L7.8 6L4.2 9.5" fill="none" stroke="currentColor"'
+        + ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'
+        + "</svg>";
 
     // 预览按钮的“眼睛”图标：不用 emoji（各平台字形/配色不一致，Linux 上
     // 还可能落到替代字体），改为矢量图标，与树图标同一套 currentColor 方案。
@@ -259,7 +356,25 @@
         return row;
     }
 
-    function appendSearchFileRow(container, entry, state, treeApi) {
+    function appendPreviewButtonIfSupported(actionContainer, filePath, displayName, state) {
+        if (!state.previewableFiles || !state.previewableFiles.has(filePath)) {
+            return;
+        }
+        const previewBtn = document.createElement("button");
+        previewBtn.type = "button";
+        previewBtn.className = "tree-preview-btn";
+        if (state.previewSolid) {
+            previewBtn.classList.add("is-solid");
+        }
+        previewBtn.innerHTML = PREVIEW_EYE_ICON;
+        previewBtn.title = state.previewSolid
+            ? "固实压缩包：单文件预览需解压整包，耗时较长（点击查看提示）"
+            : "预览文件";
+        previewBtn.setAttribute("aria-label", `预览 ${displayName}`);
+        actionContainer.append(previewBtn);
+    }
+
+    function appendSearchFileRow(container, entry, state) {
         const row = registerRow(document.createElement("div"), entry.path);
         row.className = "tree-row tree-search-row";
         row.style.setProperty("--tree-depth", "0");
@@ -293,7 +408,20 @@
         const label = document.createElement("span");
         label.className = "tree-label";
         const normalizedPath = String(entry.path || "").replace(/\\/g, "/");
-        label.textContent = normalizedPath.slice(normalizedPath.lastIndexOf("/") + 1);
+        const lastSlash = normalizedPath.lastIndexOf("/");
+        const displayName = normalizedPath.slice(lastSlash + 1);
+        const parentDir = lastSlash > 0 ? normalizedPath.slice(0, lastSlash) : "";
+        label.textContent = displayName;
+        if (parentDir && typeof document !== "undefined" && label.ownerDocument) {
+            label.replaceChildren();
+            const nameSpan = document.createElement("span");
+            nameSpan.className = "tree-label-name";
+            nameSpan.textContent = displayName;
+            const dirSpan = document.createElement("span");
+            dirSpan.className = "tree-label-dir";
+            dirSpan.textContent = parentDir;
+            label.append(nameSpan, dirSpan);
+        }
 
         const modified = document.createElement("span");
         modified.className = "tree-modified";
@@ -301,7 +429,7 @@
 
         const type = document.createElement("span");
         type.className = "tree-type";
-        type.textContent = fileTypeLabel(entry.name || label.textContent);
+        type.textContent = fileTypeLabel(entry.name || displayName);
 
         const size = document.createElement("span");
         size.className = "tree-size";
@@ -309,6 +437,7 @@
 
         const action = document.createElement("span");
         action.className = "tree-row-action";
+        appendPreviewButtonIfSupported(action, entry.path, entry.name || displayName, state);
 
         row.append(
             toggle,
@@ -346,7 +475,7 @@
         if (!hasChildren) {
             toggle.classList.add("is-placeholder");
         } else {
-            toggle.textContent = "›";
+            toggle.innerHTML = CHEVRON_ICON;
             toggle.classList.toggle("is-open", state.expandedPaths.has(node.path));
             toggle.setAttribute(
                 "aria-label",
@@ -412,19 +541,8 @@
             action,
         );
 
-        if (node.type === "file" && state.previewableFiles && state.previewableFiles.has(node.path)) {
-            const previewBtn = document.createElement("button");
-            previewBtn.type = "button";
-            previewBtn.className = "tree-preview-btn";
-            if (state.previewSolid) {
-                previewBtn.classList.add("is-solid");
-            }
-            previewBtn.innerHTML = PREVIEW_EYE_ICON;
-            previewBtn.title = state.previewSolid
-                ? "固实压缩包：单文件预览需解压整包，耗时较长（点击查看提示）"
-                : "预览文件";
-            previewBtn.setAttribute("aria-label", `预览 ${node.name}`);
-            action.append(previewBtn);
+        if (node.type === "file") {
+            appendPreviewButtonIfSupported(action, node.path, node.name, state);
         }
 
         container.append(row);
@@ -668,7 +786,11 @@
 
     function renderSearchResults(query, renderId, state, treeApi) {
         const els = state.elements;
-        const matches = treeApi.searchFiles(state.entries, query);
+        const rawMatches = treeApi.searchFiles(state.entries, query);
+        const sort = getTreeSort(state);
+        const matches = typeof treeApi.sortEntries === "function"
+            ? treeApi.sortEntries(rawMatches, sort)
+            : rawMatches;
         updateSearchSummary(state, query, matches.length);
         if (!matches.length) {
             const empty = document.createElement("div");
@@ -690,7 +812,7 @@
             renderBatch(entries) {
                 const fragment = document.createDocumentFragment();
                 for (const entry of entries) {
-                    appendSearchFileRow(fragment, entry, state, treeApi);
+                    appendSearchFileRow(fragment, entry, state);
                 }
                 els.fileTree.append(fragment);
             },
@@ -761,6 +883,7 @@
 
     function renderTree(state, treeApi, options = {}) {
         const els = state.elements;
+        syncSortHeader(state);
         const query = els.treeSearchInput?.value.trim() || "";
         const currentScroll = {
             top: Number(els.fileTree.scrollTop) || 0,
@@ -824,7 +947,27 @@
         // activeCounts 是共享的：分批渲染期间用户改勾选时，applySelectionChange
         // 会把它刷新，尚未渲染的批次读到的就是最新值。
         activeCounts = treeApi.computeSelectionCounts(state.tree, state.selectedPaths);
-        const directoryStats = treeApi.computeDirectoryStats(state.tree);
+        let directoryStats = state.directoryStats;
+        if (!directoryStats || state.directoryStatsTree !== state.tree) {
+            directoryStats = treeApi.computeDirectoryStats(state.tree);
+            state.directoryStats = directoryStats;
+            state.directoryStatsTree = state.tree;
+        }
+        const sort = getTreeSort(state);
+        const sortStamp = `${sort.key}:${sort.direction}`;
+        const isFreshDefault = state.treeSortTree !== state.tree && sortStamp === "name:asc";
+        if (isFreshDefault) {
+            state.treeSortTree = state.tree;
+            state.treeSortStamp = sortStamp;
+        } else if (state.treeSortTree !== state.tree || state.treeSortStamp !== sortStamp) {
+            treeApi.sortTree?.(state.tree, {
+                key: sort.key,
+                direction: sort.direction,
+                directoryStats,
+            });
+            state.treeSortTree = state.tree;
+            state.treeSortStamp = sortStamp;
+        }
         const flat = flattenVisibleNodes(state.tree, state);
         for (const item of flat) {
             nodeIndex.set(item.node.path, item.node);
@@ -890,6 +1033,11 @@
         if (els.collapseAllBtn) {
             els.collapseAllBtn.disabled = !enabled;
         }
+        if (els.treeColumnHeader && typeof els.treeColumnHeader.querySelectorAll === "function") {
+            for (const button of els.treeColumnHeader.querySelectorAll(".tree-col-btn[data-sort-key]")) {
+                button.disabled = !enabled;
+            }
+        }
     }
 
     function expandAll(state, treeApi) {
@@ -897,8 +1045,8 @@
             return;
         }
         const queue = [...state.tree];
-        while (queue.length) {
-            const node = queue.shift();
+        for (let index = 0; index < queue.length; index += 1) {
+            const node = queue[index];
             if (node.type === "directory" && node.children && node.children.length) {
                 state.expandedPaths.add(node.path);
                 queue.push(...node.children);
@@ -1174,9 +1322,11 @@
         expandAll,
         formatSize,
         highlightExtractingFile,
+        initColumnSort,
         renderTree,
         revealRowInScrollContainer,
         setPreviewControls,
+        setTreeSort,
         updateSelectionSummary,
     };
 }(typeof window !== "undefined" ? window : globalThis));

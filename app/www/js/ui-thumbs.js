@@ -19,6 +19,7 @@
     // revokeObjectURL —— 否则 URL 永远不会被释放，blob 越积越多。
     function createThumbCache(capacity) {
         const map = new Map();
+        let onEvict = null;
         return {
             get(path) {
                 if (!map.has(path)) {
@@ -37,9 +38,16 @@
                 map.set(path, url);
                 while (map.size > capacity) {
                     const oldest = map.keys().next().value;
-                    URL.revokeObjectURL(map.get(oldest));
+                    const evictedUrl = map.get(oldest);
+                    URL.revokeObjectURL(evictedUrl);
                     map.delete(oldest);
+                    if (typeof onEvict === "function") {
+                        onEvict(oldest, evictedUrl);
+                    }
                 }
+            },
+            setOnEvict(listener) {
+                onEvict = typeof listener === "function" ? listener : null;
             },
             clear() {
                 for (const url of map.values()) {
@@ -166,21 +174,40 @@
         if (state.previewSolid) {
             emptyBox.hidden = false;
             emptyBox.textContent = "固实（solid）压缩包不支持缩略图墙：取出任一图片都要先解压整包，请切回列表视图。";
-            return { dispose() {} };
+            return { dispose() {}, syncSelection() {} };
         }
 
-        const imageEntries = (state.entries || []).filter((entry) => (
-            entry.type === "file"
-            && uiPreview.isImageFile(entry.name)
-            && entry.size > 0
-            && entry.size <= uiPreview.PREVIEW_MAX_SIZE
-        ));
+        const searchQuery = String(els.treeSearchInput?.value || "").trim().toLowerCase();
+        const imageEntries = (state.entries || []).filter((entry) => {
+            if (
+                entry.type !== "file"
+                || !uiPreview.isImageFile(entry.name)
+                || !(entry.size > 0)
+                || entry.size > uiPreview.PREVIEW_MAX_SIZE
+            ) {
+                return false;
+            }
+            if (!searchQuery) {
+                return true;
+            }
+            const normalizedPath = String(entry.path || "").replace(/\\/g, "/");
+            const fileName = normalizedPath.slice(normalizedPath.lastIndexOf("/") + 1).toLowerCase();
+            return fileName.includes(searchQuery);
+        });
 
         if (!imageEntries.length) {
             emptyBox.hidden = false;
-            emptyBox.textContent = "此压缩包内没有可预览的图片。";
-            return { dispose() {} };
+            emptyBox.textContent = searchQuery
+                ? "没有匹配的图片文件。"
+                : "此压缩包内没有可预览的图片。";
+            return { dispose() {}, syncSelection() {} };
         }
+
+        const abortController = typeof AbortController === "function"
+            ? new AbortController()
+            : null;
+        let disposed = false;
+        const cellsByPath = new Map();
 
         // 缓存由外层持有：切到列表再切回来仍可命中，换压缩包时由外层 clear。
         const cache = options.cache || createThumbCache(THUMB_LRU_CAPACITY);
@@ -188,7 +215,7 @@
             const { entry, cell, img } = task;
             // 渲染期间用户切回列表 / 切走压缩包：cell 已不在 document 里，
             // 也没标 pending，直接放弃。
-            if (!cell.isConnected || cell.dataset.pending !== "1") {
+            if (disposed || !cell.isConnected || cell.dataset.pending !== "1") {
                 return;
             }
             cell.dataset.pending = "0";
@@ -198,18 +225,37 @@
                     targetPath: entry.path,
                     password: options.getPassword(),
                     codePage: options.getCodePage(),
-                }, { timeoutMs: 60 * 1000 });
-                if (!cell.isConnected) {
+                }, {
+                    timeoutMs: 60 * 1000,
+                    signal: abortController?.signal,
+                });
+                if (disposed || !cell.isConnected) {
                     return;
                 }
-                const binaryString = atob(result.content);
-                const bytes = Uint8Array.from(binaryString, (ch) => ch.charCodeAt(0));
-                const blob = new Blob([bytes], { type: getMimeType(entry.name, uiPreview) });
+                const bytes = typeof uiPreview.decodeBase64Bytes === "function"
+                    ? uiPreview.decodeBase64Bytes(result.content)
+                    : (() => {
+                        const binaryString = atob(result.content);
+                        const out = new Uint8Array(binaryString.length);
+                        for (let i = 0; i < binaryString.length; i += 1) {
+                            out[i] = binaryString.charCodeAt(i);
+                        }
+                        return out;
+                    })();
+                const mimeType = typeof uiPreview.getMimeType === "function"
+                    ? uiPreview.getMimeType(entry.name)
+                    : getMimeType(entry.name, uiPreview);
+                const blob = new Blob([bytes], { type: mimeType });
                 const url = URL.createObjectURL(blob);
                 cache.set(entry.path, url);
+                cell.dataset.cached = "1";
                 img.src = url;
+                cell.classList.remove("is-error");
                 cell.classList.add("is-loaded");
             } catch (error) {
+                if (disposed || error?.name === "AbortError" || abortController?.signal?.aborted) {
+                    return;
+                }
                 if (!cell.isConnected) {
                     return;
                 }
@@ -238,9 +284,24 @@
             })
             : null;
 
+        cache.setOnEvict?.((evictedPath) => {
+            const record = cellsByPath.get(evictedPath);
+            if (!record || disposed || !record.cell.isConnected) {
+                return;
+            }
+            delete record.cell.dataset.cached;
+            record.cell.classList.remove("is-loaded");
+            record.img.removeAttribute?.("src");
+            record.img.src = "";
+            if (observer) {
+                observer.observe(record.cell);
+            }
+        });
+
         const fragment = document.createDocumentFragment();
         for (const entry of imageEntries) {
             const { cell, img, checkbox } = buildCell(entry, state);
+            cellsByPath.set(entry.path, { cell, img, checkbox });
 
             // 命中缓存：直接显示，不进观察器。
             const cachedUrl = cache.get(entry.path);
@@ -280,11 +341,19 @@
 
         return {
             dispose() {
+                disposed = true;
+                cache.setOnEvict?.(null);
                 if (observer) {
                     observer.disconnect();
                 }
                 queue.clear();
+                abortController?.abort();
                 // cache 不在这里 clear —— 切回列表再切回来时仍想命中缓存。
+            },
+            syncSelection() {
+                for (const [entryPath, record] of cellsByPath) {
+                    record.checkbox.checked = state.selectedPaths.has(entryPath);
+                }
             },
         };
     }

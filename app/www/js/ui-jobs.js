@@ -19,6 +19,9 @@
     // - stop() 之后不再有任何定时器，也不会再发请求。
     function createPoller(tick, options) {
         const settings = options || {};
+        const initialDelay = settings.initialDelay == null
+            ? 0
+            : Number(settings.initialDelay) || 0;
         const intervalFn = typeof settings.interval === "function"
             ? settings.interval
             : () => (settings.interval == null ? 1000 : settings.interval);
@@ -103,7 +106,7 @@
                     && typeof document.addEventListener === "function") {
                     document.addEventListener("visibilitychange", onVisibilityChange);
                 }
-                schedule(0);
+                schedule(initialDelay);
             },
             stop() {
                 running = false;
@@ -196,12 +199,16 @@
         const running = Boolean(job)
             && !["success", "failed", "cancelled"].includes(job.status);
         const jobActive = running || (!job && state.running);
+        const ok = job?.status === "success";
+        const bad = job?.status === "failed" || job?.status === "cancelled";
         if (els.jobBar) {
             els.jobBar.classList.toggle(
                 "has-job-state",
                 Boolean(job) || state.running,
             );
             els.jobBar.classList.toggle("is-job-active", jobActive);
+            els.jobBar.classList.toggle("is-job-success", ok);
+            els.jobBar.classList.toggle("is-job-error", bad);
             if (els.cancelBtn) {
                 els.cancelBtn.hidden = !jobActive;
             }
@@ -233,8 +240,6 @@
             els.progressEta.hidden = !parts.length;
             els.progressEta.textContent = parts.join(" · ");
         }
-        const ok = job?.status === "success";
-        const bad = job?.status === "failed" || job?.status === "cancelled";
         const fill = els.progressFill;
         fill.classList.toggle("is-running", running && safePercent > 0);
         fill.classList.toggle("is-success", ok);
@@ -328,6 +333,7 @@
         }
         state.running = false;
         state.jobId = "";
+        state.missingJobCount = 0;
         if (state.elements?.cancelBtn) {
             state.elements.cancelBtn.disabled = true;
         }
@@ -349,6 +355,7 @@
         }
         state.running = true;
         state.jobId = "";
+        state.missingJobCount = 0;
         const abortController = new AbortController();
         state.extractAbortController = abortController;
 
@@ -393,6 +400,7 @@
                 }
                 state.pollTimer = createPoller(() => pollStatus(state, api), {
                     interval: ACTIVE_POLL_MS,
+                    initialDelay: ACTIVE_POLL_MS,
                 });
                 state.pollTimer.start();
             }
@@ -429,9 +437,17 @@
             renderTaskStream(state, api, data);
             const job = findJobInSnapshot(data, state.jobId);
             if (!job) {
-                throw new Error("任务不存在或已过期");
+                state.pollFailCount = 0;
+                state.missingJobCount = (state.missingJobCount || 0) + 1;
+                if (state.missingJobCount >= 2) {
+                    finishPolling(state);
+                    setJobProgress(0, "任务已结束", "任务记录不存在或已被清理。", state);
+                    setNotice("任务记录不存在或已过期。", "error", state);
+                }
+                return;
             }
             // 成功：清零失败计数并摘掉连接中断的错误态。
+            state.missingJobCount = 0;
             state.pollFailCount = 0;
             els.progressTrack.classList.remove?.("is-error");
             const eta = computeEta(state, job);
@@ -471,8 +487,12 @@
                     : "";
                 setJobProgress(job.progress, failLabel, `${message}${requestSuffix}`, state, job);
                 setNotice(message, "error", state);
-                if (!handlePermissionError(job.error, state)) {
-                    recordDiagnosticError(job.error, state);
+                const diagnosticError = {
+                    ...(job.error || {}),
+                    requestId: job.requestId || job.error?.requestId || "",
+                };
+                if (!handlePermissionError(diagnosticError, state)) {
+                    recordDiagnosticError(diagnosticError, state);
                 }
             } else if (job.status === "cancelled") {
                 finishPolling(state);
@@ -522,6 +542,7 @@
         }
         state.running = true;
         state.jobId = "";
+        state.missingJobCount = 0;
         const abortController = new AbortController();
         state.extractAbortController = abortController;
 
@@ -553,6 +574,7 @@
                 }
                 state.pollTimer = createPoller(() => pollStatus(state, api), {
                     interval: ACTIVE_POLL_MS,
+                    initialDelay: ACTIVE_POLL_MS,
                 });
                 state.pollTimer.start();
             }
@@ -604,6 +626,10 @@
     }
 
     function setNotice(message, kind, state) {
+        if (typeof root.CHzipUiDialogs?.setNotice === "function") {
+            root.CHzipUiDialogs.setNotice(message, kind, state);
+            return;
+        }
         const els = state.elements;
         if (!els.notice) {
             return;
@@ -613,6 +639,10 @@
     }
 
     function recordDiagnosticError(error, state) {
+        if (typeof root.CHzipUiDialogs?.recordDiagnosticError === "function") {
+            root.CHzipUiDialogs.recordDiagnosticError(error, state);
+            return;
+        }
         state.lastRequestId = error?.requestId || "";
         state.diagnosticsReport = null;
         if (state.elements.diagnosticsBtn) {
@@ -621,11 +651,17 @@
     }
 
     function handlePermissionError(error, state) {
+        if (typeof root.CHzipUiDialogs?.handlePermissionError === "function") {
+            return root.CHzipUiDialogs.handlePermissionError(error, state);
+        }
         if (error?.code !== "SOURCE_FILE_DENIED" && error?.code !== "SOURCE_PARENT_DENIED") {
             return false;
         }
         recordDiagnosticError(error, state);
         const els = state.elements;
+        if (!els.permissionDialog || !els.permissionDialogMessage) {
+            return true;
+        }
         const deniedPath = error?.details?.path || error?.path || state.filePath;
         const fileName = String(deniedPath || "").split("/").filter(Boolean).pop() || "当前文件";
         els.permissionDialogMessage.textContent = `当前文件未授予 CHzip 读取权限：“${fileName}”。请按以下步骤为上一级文件夹添加应用权限。`;
@@ -663,6 +699,8 @@
             job.outputDir || "",
             job.flattened ? 1 : 0,
             job.flattenNote || "",
+            job.deleteSourceNote || "",
+            job.error?.message || "",
             job.partialSuccess ? 1 : 0,
             job.kind || "extract",
         ]);
@@ -708,7 +746,8 @@
                 row.title = "点击查看详情 / 停止";
                 row.addEventListener("click", () => openTaskCenter(state, api));
                 row.addEventListener("keydown", (event) => {
-                    if (event.key === "Enter") {
+                    if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
                         openTaskCenter(state, api);
                     }
                 });

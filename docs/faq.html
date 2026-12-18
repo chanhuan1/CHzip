@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>常见问题 · CHzip</title>
+    <meta name="description" content="CHzip 安装权限、分卷格式、中文密码与乱码、任务冲突、自动拍平、下载校验和安全边界常见问题。">
+    <link rel="canonical" href="https://chanhuan.dpdns.org/faq.html">
+    <meta name="theme-color" content="#050811">
+    <meta name="color-scheme" content="dark light">
+    <meta property="og:title" content="常见问题 · CHzip">
+    <meta property="og:description" content="CHzip 安装权限、分卷格式、中文密码与乱码、任务冲突、自动拍平、下载校验和安全边界常见问题。">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://chanhuan.dpdns.org/faq.html">
+    <meta property="og:image" content="https://chanhuan.dpdns.org/images/v48-dark.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" href="ICON_256.PNG">
+    <script src="assets/theme.js"></script>
+    <link rel="preload" href="fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="assets/landing.css">
+    <script src="assets/site.js" defer></script>
+</head>
+<body class="site-body">
+<a class="skip-link" href="#main">跳到主要内容</a>
+
+<svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-github" viewBox="0 0 16 16" fill="currentColor"><path d="M8 .8a7.2 7.2 0 0 0-2.28 14.03c.36.07.49-.15.49-.35v-1.24c-2 .43-2.43-.97-2.43-.97-.33-.83-.8-1.05-.8-1.05-.65-.45.05-.44.05-.44.72.05 1.1.74 1.1.74.64 1.1 1.68.78 2.09.6.07-.47.25-.78.46-.96-1.6-.18-3.28-.8-3.28-3.55 0-.78.28-1.43.74-1.93-.08-.18-.32-.92.07-1.9 0 0 .6-.2 1.96.74a6.82 6.82 0 0 1 3.58 0c1.36-.94 1.96-.74 1.96-.74.39.98.15 1.72.07 1.9.46.5.74 1.15.74 1.93 0 2.76-1.69 3.37-3.3 3.55.26.23.49.66.49 1.33v1.97c0 .2.13.42.5.35A7.2 7.2 0 0 0 8 .8Z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.2 4.2L19 7"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 14.2A8 8 0 0 1 9.8 4.5 8 8 0 1 0 19.5 14.2Z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.8 6v5.2c0 4.4 2.8 7.8 7.2 9.8 4.4-2 7.2-5.4 7.2-9.8V6L12 3Z"/><path d="m8.8 12.1 2.1 2.1 4.4-4.4"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.2A2 2 0 0 1 5.5 5h4l2 2.2h7a2 2 0 0 1 2 2v7.6a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7.2Z"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h16v12H4zM3 4.5h18v3H3zM9.5 11.5h5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12h6M9 16h6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.7" cy="10.7" r="6.2"/><path d="m15.3 15.3 4.2 4.2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8.5 10V7.6a3.5 3.5 0 0 1 7 0V10"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4M13.5 5l-3 14"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="m7 9 3 3-3 3M12.5 15H17"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5h6v6M19 5l-8 8M11 5H6a1.5 1.5 0 0 0-1.5 1.5v11A1.5 1.5 0 0 0 6 19h11a1.5 1.5 0 0 0 1.5-1.5V13"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 21 20H3L12 3.5Z"/><path d="M12 9v5M12 17.3v.2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13.3 2.8-8 10.5h6l-.6 7.9 8-11.1h-6l.6-7.3Z"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.5 9 4.7-9 4.7-9-4.7 9-4.7Z"/><path d="m3.5 12.3 8.5 4.5 8.5-4.5M3.5 16.3l8.5 4.5 8.5-4.5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.4-6.2 9.5-6.2 9.5 6.2 9.5 6.2-3.4 6.2-9.5 6.2S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.7"/></symbol>
+    <symbol id="i-package" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4.2v9.6L12 21l-8-4.2V7.2L12 3Z"/><path d="m4.2 7.2 7.8 4.2 7.8-4.2M12 11.4V21M8 5.1l8 4.2"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8c.8 5.3 3.9 8.4 9.2 9.2-5.3.8-8.4 3.9-9.2 9.2-.8-5.3-3.9-8.4-9.2-9.2 5.3-.8 8.4-3.9 9.2-9.2Z"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.1a4.5 4.5 0 0 0-5.9 5.9L3.6 17.2a1.8 1.8 0 0 0 2.5 2.5l5.2-5.2a4.5 4.5 0 0 0 5.9-5.9l-2.6 2.6-2.8-.7-.7-2.8 2.6-2.6Z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 8.5V4m0 4.5H15M4.5 15.5V20m0-4.5H9"/><path d="M6.4 8.7A7.3 7.3 0 0 1 19.5 8.5M17.6 15.3A7.3 7.3 0 0 1 4.5 15.5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 10.7v5M12 7.5v.2"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.8 12h16.4M12 3.5c2.1 2.3 3.2 5.1 3.2 8.5s-1.1 6.2-3.2 8.5c-2.1-2.3-3.2-5.1-3.2-8.5s1.1-6.2 3.2-8.5Z"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 8.5A8.5 8.5 0 1 1 4 14M4.2 8.5V4m0 4.5h4.6M12 7.8V12l2.9 1.8"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="8.2" cy="9.2" r="1.4"/><path d="m4.5 17 4.8-4.8 3.6 3.6 2.6-2.6 4 4"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8m-3 3 2.5 2.5M14 6l2 2"/></symbol>
+</svg>
+
+<header class="site-header" data-site-header>
+    <div class="nav-shell">
+        <a class="brand" href="index.html" aria-label="CHzip 首页">
+            <img src="ICON_256.PNG" alt="" width="38" height="38">
+            <span class="brand-copy">
+                <span class="brand-name">CHzip</span>
+                <span class="brand-tag">飞牛智能分卷解压</span>
+            </span>
+        </a>
+        <nav class="site-nav" aria-label="主要导航">
+            <a href="index.html">首页</a>
+            <a href="install.html">安装指南</a>
+            <a href="formats.html">格式与规格</a>
+            <a href="changelog.html">更新记录</a>
+            <a href="faq.html" aria-current="page">常见问题</a>
+        </nav>
+        <div class="nav-actions">
+            <a class="github-link" href="https://github.com/chanhuan1/CHzip" target="_blank" rel="noopener noreferrer" aria-label="在 GitHub 查看 CHzip 源码" title="GitHub 仓库">
+                <svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>
+                <span>GitHub</span>
+            </a>
+            <button class="theme-toggle" type="button" data-theme-toggle aria-label="切换到浅色主题" title="切换到浅色主题">
+                <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+                <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+            </button>
+            <a class="button button-primary button-sm nav-cta" href="index.html#download">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                <span>获取 CHzip</span>
+            </a>
+        </div>
+    </div>
+</header><main class="page-main" id="main">
+    <section class="subpage-hero" aria-labelledby="page-title">
+        <div class="container">
+            <div class="subpage-badge">常见问题</div>
+            <h1 id="page-title">安装、分卷、乱码与任务的答案</h1>
+            <p class="subpage-lead">把最常遇到的权限、分卷、密码、代码页、冲突策略和任务生命周期问题集中说明。先看这里，大多数问题不用等回复。</p>
+            <div class="subpage-meta">
+                <span>安装与权限</span>
+                <span>分卷与格式</span>
+                <span>密码与乱码</span>
+                <span>任务与冲突</span>
+                <span>下载与校验</span>
+            </div>
+        </div>
+    </section>
+
+    <div class="doc-section">
+        <div class="container">
+            <div class="faq-layout">
+                <section class="faq-group" id="permissions" aria-labelledby="faq-permissions-title">
+                    <h2 id="faq-permissions-title"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>安装与权限</h2>
+                    <div class="faq-list">
+                        <details class="faq-item">
+                            <summary>提示无法读取压缩包，或“未授予读取权限”怎么办？</summary>
+                            <div class="faq-answer"><p>这说明当前文件不在 CHzip 的授权范围内。打开 fnOS 的应用设置，为 CHzip 授予源压缩包所在共享目录的读取权限；如果输出到别的目录，也要同时授予目标目录的读写权限。授权后回到 CHzip 页面重新预览即可，不需要重新安装。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>只想给单个文件夹授权，应该怎么操作？</summary>
+                            <div class="faq-answer"><p>在文件管理器中找到源文件或目标文件夹，右键选择“属性”→“权限”→“新增应用”，选择 CHzip 并授予所需读写权限。源目录至少需要读取，目标目录需要读写；如果是分卷压缩包，请确保同组全部分卷都在可读取的范围内。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>如何判断应该下载 x86_64 还是 arm64？</summary>
+                            <div class="faq-answer"><p>在设备的 SSH 终端执行 <code>uname -m</code>：输出 <code>x86_64</code> 选择 x86_64 安装包；输出 <code>aarch64</code> 或 <code>arm64</code> 选择 arm64 安装包。选错架构时应用无法正常启动。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>为什么安装时提示需要 nodejs_v22？</summary>
+                            <div class="faq-answer"><p>CHzip 的后端需要 Node.js 22 运行时，应用清单中已声明 <code>nodejs_v22</code> 依赖。通过 fnOS 应用中心安装时按提示确认并等待依赖安装完成即可，通常不需要手工配置 Node.js。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>如何升级 CHzip？升级前要做什么？</summary>
+                            <div class="faq-answer"><p>先停止或等待正在运行的解压任务结束，再从 fnOS 应用中心用新版本 <code>.fpk</code> 升级。升级生命周期钩子会回收仍在运行的旧 Worker、擦除临时密码文件，并在升级后按需重建运行时目录。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>卸载 CHzip 后，浏览器里保存的密码会一起删除吗？</summary>
+                            <div class="faq-answer"><p>不会。服务器端的生命周期钩子会清理后台 Worker 与临时密码文件，但浏览器本地保存的密码属于浏览器数据，需要你在密码管理器或浏览器站点数据中自行删除。未加密的普通输出文件也不会因为卸载应用而被删除。</p></div>
+                        </details>
+                    </div>
+                </section>
+
+                <section class="faq-group" id="archives" aria-labelledby="faq-archives-title">
+                    <h2 id="faq-archives-title"><svg class="icon" aria-hidden="true"><use href="#i-archive"></use></svg>分卷、格式与预览</h2>
+                    <div class="faq-list">
+                        <details class="faq-item">
+                            <summary>分卷压缩包应该点哪个文件打开？</summary>
+                            <div class="faq-answer"><p>常用入口都可以直接右键选择 CHzip 打开：数字分卷支持 <code>.001</code>–<code>.010</code>，ZIP 传统分卷可从 <code>.z01</code> 打开，旧式 RAR 可从 <code>.r00</code> 打开，新式 RAR 可直接右键 <code>.part1.rar</code>。即使从 <code>.002</code> 等后续分卷打开，也会自动回溯首卷并扫描整组。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>为什么提示缺少首卷或中间分卷？</summary>
+                            <div class="faq-answer"><p>CHzip 会检查整组分卷是否连续完整。只有 <code>.002</code>、<code>.003</code> 时会指出缺少首卷；<code>.z01</code> 找不到主 <code>.zip</code> 时也会明确说明。请把缺失的分卷放回同一目录，文件名保持原样，然后重新打开。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>压缩包后缀和真实格式不一致，还能打开吗？</summary>
+                            <div class="faq-answer"><p>可以。解析层会识别文件夹头，按真实容器（如 ZIP、RAR、7Z、WIM、RPM、CPIO、磁盘镜像等）打开，并在界面提示后缀差异；不会修改或重命名源文件。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary><code>tar.gz</code>、<code>tar.xz</code>、<code>tar.zst</code> 能直接预览吗？</summary>
+                            <div class="faq-answer"><p>可以。CHzip 会先识别外层单文件压缩流，再识别内层 TAR 结构，因此可以在不先落盘的情况下查看文件树、预览包内文本、图片或 PDF，并按选择解压所需文件。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>支持哪些格式？</summary>
+                            <div class="faq-answer"><p>覆盖 7Z、ZIP、RAR、TAR、GZ、BZ2、XZ、ZST、CAB、ARJ、LZH、ISO、WIM、DMG、磁盘/文件系统镜像、RPM、DEB、MSI、XAR、CPIO、CBZ、CBR、EPUB、CHM 等。完整范围与分卷规则见 <a class="text-link" href="formats.html#format-overview">格式与规格</a>。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>预览为什么有时只显示部分内容？</summary>
+                            <div class="faq-answer"><p>为避免一次性占用过多内存，超大目录、超大文件或固实压缩包会限制预览范围，并在界面说明原因。预览只用于确认内容和选择文件，开始解压后后台 Worker 会按完整归档继续处理。</p></div>
+                        </details>
+                    </div>
+                </section>                <section class="faq-group" id="passwords" aria-labelledby="faq-passwords-title">
+                    <h2 id="faq-passwords-title"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg>密码与乱码</h2>
+                    <div class="faq-list">
+                        <details class="faq-item">
+                            <summary>压缩包使用中文密码，可以直接输入吗？</summary>
+                            <div class="faq-answer"><p>可以直接输入。密码通过稳定的进程参数数组交给 7-Zip，不经过 shell 命令拼接；针对旧式 ZIP 的中文密码，还会自动增加 GBK 兼容回退编码。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>为什么密码验证可能超时？超时后还能解压吗？</summary>
+                            <div class="faq-answer"><p>固实压缩包或大归档验证密码时可能需要读取较多内容。验证超时后界面会提示原因，并允许跳过同步预验证直接发起整包解压；后台 Worker 仍会实际校验密码，错误时不会覆盖或删除源文件。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>文件树里的中文文件名乱码怎么办？</summary>
+                            <div class="faq-answer"><p>在“文件名代码页”中切换 UTF-8、GBK、Big5、Shift-JIS 或韩文 EUC-KR。若检测到典型乱码特征，文件树上方会显示提示横幅和一键切换按钮；切换后会自动重新读取预览，无需先解压。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>乱码检测为什么只给建议，不自动改代码页？</summary>
+                            <div class="faq-answer"><p>字节被错误解码后可能同时落入多种编码的相似区间，自动切换有误判风险。因此检测只负责提示并给出一键切换入口，最终编码由你根据文件名内容确认。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>浏览器密码管理器把密码存在哪里？安全吗？</summary>
+                            <div class="faq-answer"><p>保存的常用密码只存在当前浏览器的本地存储中，不会上传到服务器或同步到其他设备；本地数据使用 WebCrypto 加密。若当前环境不支持 WebCrypto，密码管理器会拒绝保存明文，而不是静默降级。</p></div>
+                        </details>
+                    </div>
+                </section>
+
+                <section class="faq-group" id="tasks" aria-labelledby="faq-tasks-title">
+                    <h2 id="faq-tasks-title"><svg class="icon" aria-hidden="true"><use href="#i-history"></use></svg>任务、冲突与自动拍平</h2>
+                    <div class="faq-list">
+                        <details class="faq-item">
+                            <summary>关闭浏览器或离开页面，解压会中断吗？</summary>
+                            <div class="faq-answer"><p>不会。已经开始的任务由独立后台 Worker 执行，关闭页面不会停止解压。再次打开页面或任务中心可以查看后台任务与历史记录；如果是当前压缩包，还会尝试恢复主进度显示。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>多个压缩包能同时解压吗？</summary>
+                            <div class="faq-answer"><p>可以把多个压缩包加入后台队列。任务中心会同时展示运行中、排队中和已结束任务，排队任务会显示前面还有多少个；实际并发数由服务端全局槽位控制，避免把设备资源占满。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>取消或失败后，已经解压出来的文件会删除吗？</summary>
+                            <div class="faq-answer"><p>不会自动整批删除。失败或主动取消时，已成功写出的文件会保留，界面会提示保留位置；源压缩包也不会被删除。你可以检查输出目录后决定保留还是手工清理。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>输出目录已有同名文件时，四种冲突策略有什么区别？</summary>
+                            <div class="faq-answer"><p><strong>自动重命名</strong>会创建新目录（如“相册 (2)”）并完整写入；<strong>覆盖</strong>复用同名目录并用新文件覆盖同名项；<strong>跳过</strong>复用同名目录并跳过已存在的同名文件；<strong>保留较新</strong>复用同名目录，逐个比较修改时间后保留较新的一方。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>“自动拍平同名一层目录”会改变包内目录结构吗？</summary>
+                            <div class="faq-answer"><p>只在满足条件时移除最外层那一层：解压完成后，如果输出目录中只有一个与压缩包同名的目录，就把该目录里的内容上移一层并移除空壳。包内更深层的目录结构不会改变；若输出目录还有其他内容则不处理。关闭开关即可完整保留原结构。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>可以先检查压缩包完整性，再决定是否解压吗？</summary>
+                            <div class="faq-answer"><p>可以。使用完整性体检会通过 7-Zip 校验归档数据并在任务中心反馈结果；损坏条目会指出具体文件。体检任务与解压任务一样会进入后台队列，可在进度栏或历史记录查看终态。</p></div>
+                        </details>
+                    </div>
+                </section>                <section class="faq-group" id="download" aria-labelledby="faq-download-title">
+                    <h2 id="faq-download-title"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>下载、校验与安全</h2>
+                    <div class="faq-list">
+                        <details class="faq-item">
+                            <summary>为什么下载区显示“待发布同步”或“校验信息待发布同步”？</summary>
+                            <div class="faq-answer"><p>下载页会通过 <code>HEAD</code> 请求实时检查安装包与 <code>SHA256SUMS.txt</code> 是否已经发布到站点。如果当前发布产物尚未同步，页面不会放出无效下载链接，而是明确显示待同步。发布文件就位后刷新页面即可恢复。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>下载后如何核对 SHA256？</summary>
+                            <div class="faq-answer"><p>在 fnOS 或 Linux 终端进入安装包所在目录，执行 <code>sha256sum CHzip_4.8_x86_64.fpk</code>（arm64 替换为对应文件名），把输出的 64 位摘要与下载区“SHA256 校验清单”逐位比对。也可以在下载区直接复制对应架构的摘要。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>CHzip 会把我的压缩包或密码上传到云端吗？</summary>
+                            <div class="faq-answer"><p>不会。CHzip 在设备本地通过 CGI 与独立 Worker 调用内置 7-Zip 处理文件，不上传压缩包内容或密码。密码只用于本地解压进程；浏览器保存的密码也仅存于当前浏览器本地。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>遇到权限或解压错误，怎样反馈最有效？</summary>
+                            <div class="faq-answer"><p>出现错误时点击“查看诊断”，可以复制或下载已自动脱敏的 JSON 诊断报告，其中包含请求 ID、版本和环境信息。请到 GitHub Issues 附上诊断报告、复现步骤和压缩包的大致类型；不要把真实密码或敏感文件名贴到公开 Issue。</p></div>
+                        </details>
+                        <details class="faq-item">
+                            <summary>仍然找不到答案怎么办？</summary>
+                            <div class="faq-answer"><p>安装与权限细节见 <a class="text-link" href="install.html">安装指南</a>，格式、分卷、代码页和安全边界见 <a class="text-link" href="formats.html">格式与规格</a>；也可以在 <a class="text-link" href="https://github.com/chanhuan1/CHzip/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a> 提交可复现的问题。</p></div>
+                        </details>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <nav class="doc-next" aria-label="继续阅读">
+        <div class="container">
+            <p class="section-subtitle">问题解决后，回到下载区获取对应架构的安装包，或查看完整更新记录。</p>
+            <div class="doc-next-links">
+                <a class="button button-secondary button-sm" href="install.html">安装指南</a>
+                <a class="button button-secondary button-sm" href="formats.html">格式与规格</a>
+                <a class="button button-ghost button-sm" href="index.html#download">获取 CHzip <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+            </div>
+        </div>
+    </nav>
+</main><footer class="site-footer">
+    <div class="container footer-grid">
+        <div class="footer-brand">
+            <a class="brand" href="index.html" aria-label="CHzip 首页">
+                <img src="ICON_256.PNG" alt="" width="38" height="38" loading="lazy">
+                <span class="brand-copy">
+                    <span class="brand-name">CHzip</span>
+                    <span class="brand-tag">飞牛智能分卷解压</span>
+                </span>
+            </a>
+            <p>面向 fnOS 文件管理器右键场景的本地分卷解压工具。分卷合并、免解压预览、选择性解压与密码管理，都在一个界面里完成。</p>
+            <div class="footer-chips">
+                <span>GPL-3.0</span>
+                <span>fnOS x86_64 / arm64</span>
+                <span>当前 <span data-version-label>v4.8</span></span>
+            </div>
+        </div>
+        <div class="footer-col">
+            <h2>页面</h2>
+            <ul>
+                <li><a href="index.html">产品首页</a></li>
+                <li><a href="install.html">安装指南</a></li>
+                <li><a href="formats.html">格式与规格</a></li>
+                <li><a href="changelog.html">更新记录</a></li>
+                <li><a href="faq.html">常见问题</a></li>
+            </ul>
+        </div>
+        <div class="footer-col">
+            <h2>项目</h2>
+            <ul>
+                <li><a href="https://github.com/chanhuan1/CHzip" target="_blank" rel="noopener noreferrer">GitHub 仓库</a></li>
+                <li><a href="https://github.com/chanhuan1/CHzip/releases" target="_blank" rel="noopener noreferrer">Release 归档</a></li>
+                <li><a href="https://github.com/chanhuan1/CHzip/issues" target="_blank" rel="noopener noreferrer">问题反馈</a></li>
+                <li><a href="https://github.com/chanhuan1/CHzip/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0 许可</a></li>
+            </ul>
+        </div>
+        <div class="footer-col">
+            <h2>许可与来源</h2>
+            <p>CHzip 基于 GNU GPL-3.0 开源，源自 XinZip 与飞牛论坛原帖继续开发。内置 7-Zip（LGPL）与 Inter 字体（SIL OFL），分别遵循各自上游许可。</p>
+        </div>
+    </div>
+    <div class="container footer-bottom">
+        <p>© <span data-current-year>2026</span> CHzip · 第三方开源项目，与飞牛官方无隶属关系</p>
+        <p>展示版本 <strong data-version-label>v4.8</strong></p>
+    </div>
+</footer>
+</body>
+</html>

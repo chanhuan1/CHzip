@@ -19,22 +19,23 @@ function expectedSequence(start, end, prefix, width) {
   );
 }
 
-test("every numeric split volume from .001 through .999 has a right-click entry", () => {
-  const expected = expectedSequence(1, 999, "", 3);
+test("common numeric split volumes have a bounded right-click entry list", () => {
+  const expected = expectedSequence(1, 10, "", 3);
   assert.deepEqual(
     fileTypes.filter((type) => /^\d{3}$/.test(type)),
     expected,
   );
+  assert.ok(fileTypes.length <= 100, "fnOS 安装不能承受上千项右键类型");
   for (const extension of expected) {
     assert.equal(classifyArchive(`/vol1/share/BEN.7z.${extension}`)?.kind, "split");
   }
+  assert.equal(classifyArchive("/vol1/share/BEN.7z.011")?.kind, "split");
 });
 
-test("ZIP and old RAR split volumes expose the same suffixes accepted by the parser", () => {
-  const zipParts = expectedSequence(1, 99, "z", 2);
-  const rarParts = expectedSequence(0, 99, "r", 2);
-  for (const extension of [...zipParts, ...rarParts]) {
-    assert.equal(fileTypeSet.has(extension), true, extension);
+test("ZIP and old RAR split series have entry points and full parser support", () => {
+  assert.equal(fileTypeSet.has("z01"), true);
+  assert.equal(fileTypeSet.has("r00"), true);
+  for (const extension of ["z01", "z99", "r00", "r99"]) {
     assert.ok(classifyArchive(`/vol1/share/archive.${extension}`), extension);
   }
 });
@@ -42,5 +43,8 @@ test("ZIP and old RAR split volumes expose the same suffixes accepted by the par
 test("right-click file types are unique and omit unsupported numeric suffix 000", () => {
   assert.equal(fileTypes.length, fileTypeSet.size);
   assert.equal(fileTypeSet.has("000"), false);
+  assert.equal(fileTypeSet.has("999"), false);
+  assert.equal(fileTypeSet.has("z99"), false);
+  assert.equal(fileTypeSet.has("r99"), false);
   assert.equal(classifyArchive("/vol1/share/archive.000"), null);
 });

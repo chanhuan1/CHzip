@@ -38,12 +38,19 @@ URI_NO_QUERY="${REQUEST_URI%%\?*}"
 # 默认值（如果没匹配到 index.cgi）
 REL_PATH="/"
 
-# 用 index.cgi 作为切割点，取后面的部分
+# 用 index.cgi 作为切割点，取后面的路径段（必须为空或以 / 开头）
 case "$URI_NO_QUERY" in
-    *index.cgi*)
-        # 去掉前面所有直到 index.cgi 为止的内容，保留后面的
-        # /cgi/ThirdParty/CHzip/index.cgi/index.html -> /index.html
-        REL_PATH="${URI_NO_QUERY#*index.cgi}"
+    *index.cgi/*)
+        REL_PATH="/${URI_NO_QUERY#*index.cgi/}"
+        ;;
+    *index.cgi)
+        REL_PATH="/"
+        ;;
+    *)
+        if [ -n "$URI_NO_QUERY" ]; then
+            send_text "400 Bad Request" "Bad Request"
+            exit 0
+        fi
         ;;
 esac
 
@@ -52,16 +59,24 @@ if [ -z "$REL_PATH" ] || [ "$REL_PATH" = "/" ]; then
     REL_PATH="/index.html"
 fi
 
-# 拼出真实文件路径：basePath + /ui + index.cgi 后面的路径
-TARGET_FILE="${BASE_PATH}${REL_PATH}"
-
-# 简单防御：禁止 .. 越级访问
+# 防御：必须以 / 开头，禁止 .. 与编码后的点/空字节越级访问
 case "$REL_PATH" in
-    *..*)
+    /*)
+        ;;
+    *)
         send_text "400 Bad Request" "Bad Request"
         exit 0
         ;;
 esac
+case "$REL_PATH" in
+    *..*|*%2[eE]*|*%00*)
+        send_text "400 Bad Request" "Bad Request"
+        exit 0
+        ;;
+esac
+
+# 拼出真实文件路径：basePath + index.cgi 后面的相对路径
+TARGET_FILE="${BASE_PATH}${REL_PATH}"
 
 # 2. 判断文件是否存在
 if [ ! -f "$TARGET_FILE" ]; then
@@ -69,8 +84,9 @@ if [ ! -f "$TARGET_FILE" ]; then
     exit 0
 fi
 
-# 3. 根据扩展名简单判断 Content-Type
-ext="${TARGET_FILE##*.}"
+# 3. 根据扩展名（统一转小写）判断 Content-Type
+raw_ext="${TARGET_FILE##*.}"
+ext="$(printf '%s' "$raw_ext" | tr '[:upper:]' '[:lower:]')"
 case "$ext" in
     html|htm)
         mime="text/html; charset=utf-8"
@@ -81,6 +97,9 @@ case "$ext" in
     js)
         mime="application/javascript; charset=utf-8"
         ;;
+    json)
+        mime="application/json; charset=utf-8"
+        ;;
     jpg|jpeg)
         mime="image/jpeg"
         ;;
@@ -90,11 +109,20 @@ case "$ext" in
     gif)
         mime="image/gif"
         ;;
+    webp)
+        mime="image/webp"
+        ;;
+    ico)
+        mime="image/x-icon"
+        ;;
     svg)
         mime="image/svg+xml"
         ;;
     woff2)
         mime="font/woff2"
+        ;;
+    woff)
+        mime="font/woff"
         ;;
     txt|log)
         mime="text/plain; charset=utf-8"

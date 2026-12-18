@@ -331,6 +331,25 @@ function defaultValidateListing(tool, args, context) {
     let stderr = "";
     let validationError = null;
     let killTimer = null;
+    const terminateChild = (signal) => {
+      if (
+        (!context.spawnProcess || context.kill)
+        && Number.isInteger(child.pid)
+        && child.pid > 0
+      ) {
+        const killGroup = context.kill || process.kill.bind(process);
+        try {
+          killGroup(-child.pid, signal);
+        } catch (groupKillError) {
+          // 进程组已退出或不可达，继续由 child.kill 兜底。
+        }
+      }
+      try {
+        child.kill?.(signal);
+      } catch (killError) {
+        // 子进程可能已经退出，忽略。
+      }
+    };
 
     child.stdout.on("data", (chunk) => {
       if (validationError) {
@@ -340,17 +359,9 @@ function defaultValidateListing(tool, args, context) {
         validator.write(chunk);
       } catch (error) {
         validationError = error;
-        try {
-          child.kill("SIGTERM");
-        } catch (killError) {
-          // 子进程可能已经退出，忽略。
-        }
+        terminateChild("SIGTERM");
         killTimer = setTimeout(() => {
-          try {
-            child.kill("SIGKILL");
-          } catch (killError) {
-            // 子进程已经退出。
-          }
+          terminateChild("SIGKILL");
         }, TIMEOUTS.CANCELLATION_KILL_MS);
         killTimer.unref?.();
       }
@@ -471,13 +482,20 @@ function uniqueRescuePath(outputDir, internal) {
   return candidate;
 }
 
-function streamSingleToFile(tool, args, dest, password = "") {
+function streamSingleToFile(
+  tool,
+  args,
+  dest,
+  password = "",
+  passwordEncoding = "",
+) {
   return new Promise((resolve, reject) => {
     let child;
     try {
       child = spawnSevenZip(tool, args, {
         detached: false,
         password,
+        passwordEncoding,
       });
     } catch (error) {
       reject(error);
@@ -510,8 +528,12 @@ function streamSingleToFile(tool, args, dest, password = "") {
           } catch (cleanupError) {
             // ignore
           }
-          const error = new Error(errorText || `7-Zip 退出码 ${code}`);
-          error.code = "RESCUE_FAILED";
+          const classified = classifySevenZipError(errorText, code, {
+            phase: "extracting",
+            passwordProvided: Boolean(password),
+          });
+          const error = new Error(errorText || classified.message || `7-Zip 退出码 ${code}`);
+          error.code = classified.code === "PASSWORD" ? "PASSWORD" : "RESCUE_FAILED";
           error.log = errorText;
           error.exitCode = code;
           reject(error);
@@ -528,6 +550,10 @@ async function rescueTooLongNameFiles({
   job,
   log,
   password = "",
+  archivePath,
+  selection,
+  codePage,
+  runtimeRoot,
 }) {
   const re = /File name too long :\s*([^\r\n]+)/g;
   const targets = new Set();
@@ -539,6 +565,12 @@ async function rescueTooLongNameFiles({
       targets.add(target);
     }
   }
+  const effectiveArchivePath = archivePath || job.archivePath;
+  const effectiveSelection = selection || job.selection;
+  const effectiveCodePage = codePage || job.codePage || "auto";
+  const tempBaseDir = runtimeRoot && fs.existsSync(runtimeRoot)
+    ? runtimeRoot
+    : os.tmpdir();
   const rescued = [];
   const failed = [];
   for (const target of targets) {
@@ -547,18 +579,38 @@ async function rescueTooLongNameFiles({
       failed.push(target);
       continue;
     }
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "chzip-rescue-"));
+    const tempDir = fs.mkdtempSync(path.join(tempBaseDir, "preview-rescue-"));
+    try {
+      fs.chmodSync(tempDir, PERMISSIONS.MODE_DIR_PRIVATE);
+    } catch (chmodError) {
+      // ignore chmod failures on restricted filesystems
+    }
     const listFile = path.join(tempDir, "list.txt");
     const dest = uniqueRescuePath(job.outputDir, internal);
     try {
-      fs.writeFileSync(listFile, `${internal}\n`, { encoding: "utf8" });
-      const args = buildStdoutExtractArgs(job.selection, {
-        archivePath: job.archivePath,
+      fs.writeFileSync(listFile, `${internal}\n`, {
+        encoding: "utf8",
+        mode: PERMISSIONS.MODE_FILE_PRIVATE,
+      });
+      const args = buildStdoutExtractArgs(effectiveSelection, {
+        archivePath: effectiveArchivePath,
         password,
-        codePage: job.codePage || "auto",
+        codePage: effectiveCodePage,
         selectionFile: listFile,
       });
-      await streamSingleToFile(tool, args, dest, password);
+      try {
+        await streamSingleToFile(tool, args, dest, password);
+      } catch (firstError) {
+        if (
+          firstError?.code === "PASSWORD"
+          && effectiveSelection?.format === "zip"
+          && passwordNeedsArgv(password)
+        ) {
+          await streamSingleToFile(tool, args, dest, password, "gbk");
+        } else {
+          throw firstError;
+        }
+      }
       rescued.push(dest);
     } catch (error) {
       failed.push(internal);
@@ -624,6 +676,7 @@ function cleanupJobArtifacts(jobId, options = {}) {
       ...latest,
       passwordFile: "",
       selectionFile: "",
+      validatedListing: null,
     }));
   } catch (error) {
     // 任务已被并发清理，无需再清字段。
@@ -947,6 +1000,11 @@ async function runWorker(jobId, options = {}) {
     archivePath: job.archivePath,
   });
 
+  let extractionSelection = job.selection;
+  let extractionArchivePath = job.archivePath;
+  let extractionPassword = password;
+  let extractionCodePage = job.codePage;
+
   try {
     verifyFingerprints(job.sourceFingerprint, sourceDescriptors);
     requireActiveJob(store, jobId);
@@ -1005,10 +1063,6 @@ async function runWorker(jobId, options = {}) {
       return store.read(jobId);
     }
 
-    let extractionSelection = job.selection;
-    let extractionArchivePath = job.archivePath;
-    let extractionPassword = password;
-    let extractionCodePage = job.codePage;
     if (isNestedTar(job.selection)) {
       requireActiveJob(store, jobId);
       fs.mkdirSync(nestedDir, { recursive: true, mode: 0o700 });
@@ -1094,6 +1148,12 @@ async function runWorker(jobId, options = {}) {
     }
     verifyFingerprints(job.sourceFingerprint, sourceDescriptors);
     requireActiveJob(store, jobId);
+    if (job.validatedListing) {
+      job = store.update(jobId, (current) => ({
+        ...current,
+        validatedListing: null,
+      }));
+    }
 
     const extractArgs = buildExtractArgs(extractionSelection, {
       archivePath: extractionArchivePath,
@@ -1174,7 +1234,11 @@ async function runWorker(jobId, options = {}) {
           tool,
           job,
           log: originalLog,
-          password,
+          password: extractionPassword,
+          archivePath: extractionArchivePath,
+          selection: extractionSelection,
+          codePage: extractionCodePage,
+          runtimeRoot,
         });
         const rescued = Array.isArray(rescueResult?.rescued)
           ? rescueResult.rescued

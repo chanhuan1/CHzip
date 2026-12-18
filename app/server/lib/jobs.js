@@ -60,6 +60,16 @@ class JobStore {
     }
   }
 
+  // 批量扫描目录时使用：单个任务 JSON 损坏或并发删除时返回 null，
+  // 防止一条坏记录把任务中心、并发计数或历史清空永久拖垮。
+  readSafe(jobId) {
+    try {
+      return this.read(jobId);
+    } catch (error) {
+      return null;
+    }
+  }
+
   withLock(jobId, callback) {
     const lockPath = `${this.jobPath(jobId)}.lock`;
     // 复用 fs-utils 的锁实现：它会在 EEXIST 时检查锁文件 mtime，
@@ -223,7 +233,6 @@ class JobStore {
       }
     });
     const removed = [];
-    let processed = 0;
 
     // worker 收尾会同时删除 job JSON、<id>.d 目录与锁文件，过期清理与之并发
     // 时任何一步都可能扑空（ENOENT）；目录权限异常则可能 EPERM/EACCES。
@@ -251,16 +260,24 @@ class JobStore {
       const name = entry.name;
       const entryPath = path.join(this.jobsDir, name);
 
-      if (entry.isFile() && /^[a-f0-9]{32}\.json$/.test(name) && processed < batchSize) {
-        processed += 1;
+      if (entry.isFile() && /^[a-f0-9]{32}\.json$/.test(name) && removed.length < batchSize) {
         const id = name.slice(0, -5);
         let job = null;
+        let corrupt = false;
         try {
           job = this.read(id);
         } catch (error) {
-          // job JSON 已损坏：跳过，留给人工排查。
+          corrupt = true;
         }
         if (!job) {
+          if (corrupt) {
+            const corruptMtime = statMtimeMs(entryPath);
+            if (corruptMtime !== null && now.getTime() - corruptMtime > maxAgeMs) {
+              tryRemove(this.jobPath(id), { force: true });
+              tryRemove(this.dataDir(id), { recursive: true, force: true });
+              removed.push(id);
+            }
+          }
           continue;
         }
         const timestamp = job.finishedAt || job.startedAt || job.createdAt;
@@ -273,8 +290,8 @@ class JobStore {
         if (
           !TERMINAL_STATUSES.has(job.status)
           && (
-            (job.workerPid && checkProcess(job.workerPid))
-            || (job.processGroupPid && checkProcess(-job.processGroupPid))
+            (job.workerPid && job.workerPid > 0 && checkProcess(job.workerPid))
+            || (job.processGroupPid && job.processGroupPid > 0 && checkProcess(-job.processGroupPid))
           )
         ) {
           continue;
@@ -334,27 +351,41 @@ class JobStore {
     return removed;
   }
 
-  countActive(options = {}) {
-    const processExists = options.processExists || ((pid) => {
-      try {
-        process.kill(pid, 0);
-        return true;
-      } catch (error) {
-        if (error.code === "ESRCH") {
-          return false;
-        }
-        throw error;
-      }
-    });
+  isJobLikelyAlive(job, options = {}) {
+    if (!job || TERMINAL_STATUSES.has(job.status)) {
+      return false;
+    }
+    const processExists = options.processExists || defaultProcessExists;
     const now = options.now || new Date();
-    const excludeJobId = options.excludeJobId || "";
     const includeStartingQueued = options.includeStartingQueued !== false;
+    const livePid = (job.workerPid && job.workerPid > 0 ? job.workerPid : null)
+      || (job.processGroupPid && job.processGroupPid > 0 ? job.processGroupPid : null);
+    if (livePid && processExists(livePid)) {
+      return true;
+    }
+    // Worker 刚起（还没登记 pid）或排队中的任务也算活跃，避免瞬时超发；
+    // 超过启动宽限窗口且无存活进程的非终态任务视为已崩溃孤儿。
+    const claimedStartingSlot = job.workerPid === -1
+      || job.status === "running"
+      || job.status === "cancelling";
+    if (!includeStartingQueued && !claimedStartingSlot) {
+      return false;
+    }
+    const started = job.startedAt ? new Date(job.startedAt).getTime() : null;
+    const created = new Date(job.createdAt).getTime();
+    return started
+      ? now.getTime() - started < 90 * 1000
+      : now.getTime() - created < 5 * 60 * 1000;
+  }
+
+  countActive(options = {}) {
+    const excludeJobId = options.excludeJobId || "";
     let count = 0;
     for (const name of fs.readdirSync(this.jobsDir)) {
       if (!/^[a-f0-9]{32}\.json$/.test(name)) {
         continue;
       }
-      const job = this.read(name.slice(0, -5));
+      const job = this.readSafe(name.slice(0, -5));
       if (
         !job
         || job.id === excludeJobId
@@ -362,25 +393,7 @@ class JobStore {
       ) {
         continue;
       }
-      const livePid = job.workerPid || job.processGroupPid;
-      if (livePid && processExists(livePid)) {
-        count += 1;
-        continue;
-      }
-      // Worker 刚起（还没登记 pid）或排队中的任务也算并发，避免瞬时超发；
-      // 太久没有存活进程的非终态任务视为已崩溃残留，不计入限流。
-      const claimedStartingSlot = job.workerPid === -1
-        || job.status === "running"
-        || job.status === "cancelling";
-      if (!includeStartingQueued && !claimedStartingSlot) {
-        continue;
-      }
-      const started = job.startedAt ? new Date(job.startedAt).getTime() : null;
-      const created = new Date(job.createdAt).getTime();
-      const starting = started
-        ? now.getTime() - started < 90 * 1000
-        : now.getTime() - created < 5 * 60 * 1000;
-      if (starting) {
+      if (this.isJobLikelyAlive(job, options)) {
         count += 1;
       }
     }
@@ -400,7 +413,7 @@ class JobStore {
       if (!/^[a-f0-9]{32}\.json$/.test(name)) {
         continue;
       }
-      const job = this.read(name.slice(0, -5));
+      const job = this.readSafe(name.slice(0, -5));
       if (!job) {
         continue;
       }
@@ -417,8 +430,16 @@ class JobStore {
     const removed = [];
     for (let index = 0; index < overflow; index += 1) {
       const job = finished[index];
-      fs.rmSync(this.dataDir(job.id), { recursive: true, force: true });
-      fs.rmSync(this.jobPath(job.id), { force: true });
+      try {
+        fs.rmSync(this.dataDir(job.id), { recursive: true, force: true });
+      } catch (error) {
+        // 并发清理时忽略目录移除异常
+      }
+      try {
+        fs.rmSync(this.jobPath(job.id), { force: true });
+      } catch (error) {
+        // 并发清理时忽略状态文件移除异常
+      }
       removed.push(job.id);
     }
 
@@ -440,19 +461,59 @@ class JobStore {
         continue;
       }
       const id = name.slice(0, -5);
-      const job = this.read(id);
+      const job = this.readSafe(id);
       if (!job || !TERMINAL_STATUSES.has(job.status)) {
         continue;
       }
-      fs.rmSync(this.dataDir(id), { recursive: true, force: true });
-      fs.rmSync(this.jobPath(id), { force: true });
+      try {
+        fs.rmSync(this.dataDir(id), { recursive: true, force: true });
+      } catch (error) {
+        // 忽略并发删除
+      }
+      try {
+        fs.rmSync(this.jobPath(id), { force: true });
+      } catch (error) {
+        // 忽略并发删除
+      }
       removed.push(id);
     }
     return removed;
   }
 }
 
-function finalizeQueuedCancellation(store, jobId) {
+function defaultProcessExists(pid) {
+  if (!pid || pid === -1) {
+    return false;
+  }
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    if (error.code === "ESRCH") {
+      return false;
+    }
+    throw error;
+  }
+}
+
+function isSignalTargetAlive(targetPid, killFn) {
+  if (!targetPid) {
+    return false;
+  }
+  try {
+    killFn(targetPid, 0);
+    return true;
+  } catch (error) {
+    if (error.code === "ESRCH") {
+      return false;
+    }
+    return true;
+  }
+}
+
+function finalizeOrphanOrQueuedCancellation(store, jobId, options = {}) {
+  const allowDeadWorker = Boolean(options.allowDeadWorker);
+  const killFn = options.kill || process.kill.bind(process);
   let finalized = null;
   try {
     store.withLock(jobId, () => {
@@ -460,10 +521,16 @@ function finalizeQueuedCancellation(store, jobId) {
       if (
         !current
         || TERMINAL_STATUSES.has(current.status)
-        || (current.workerPid && current.workerPid !== -1)
-        || current.processGroupPid
         || current.status !== "cancelling"
       ) {
+        return;
+      }
+      const hasLiveWorker = current.workerPid
+        && current.workerPid !== -1
+        && (!allowDeadWorker || isSignalTargetAlive(current.workerPid, killFn));
+      const hasLiveGroup = current.processGroupPid
+        && (!allowDeadWorker || isSignalTargetAlive(-current.processGroupPid, killFn));
+      if (hasLiveWorker || hasLiveGroup) {
         return;
       }
       if (current.passwordFile) {
@@ -479,7 +546,9 @@ function finalizeQueuedCancellation(store, jobId) {
           // 取消不应因临时文件清理失败而卡死；过期清理会继续兜底。
         }
       }
-      if (current.outputOwned && current.outputDir) {
+      const hadStarted = Boolean(current.startedAt);
+      const isExtractKind = (current.kind || "extract") === "extract";
+      if (!hadStarted && current.outputOwned && current.outputDir) {
         try {
           fs.rmSync(current.outputDir, { recursive: true, force: true });
         } catch (error) {
@@ -494,11 +563,11 @@ function finalizeQueuedCancellation(store, jobId) {
         workerPid: null,
         workerClaimedAt: "",
         currentFile: "",
-        progress: 0,
+        progress: hadStarted ? (current.progress || 0) : 0,
         speedBytesPerSec: 0,
         passwordFile: "",
         selectionFile: "",
-        partialSuccess: false,
+        partialSuccess: Boolean(hadStarted && isExtractKind && current.outputDir),
         finishedAt: nowIso(),
         error: null,
       });
@@ -521,30 +590,60 @@ async function requestCancellation(store, jobId, dependencies = {}) {
     return job;
   }
 
-  job = store.update(jobId, (current) => ({
-    ...current,
-    status: "cancelling",
-    cancelRequestedAt: nowIso(),
-  }));
+  // 必须在锁内重检终态：避免解锁读与加锁写之间 worker 刚好成功落盘，
+  // 被盲目改回 cancelling 后触发目录清理误删已完成产物。
+  job = store.update(jobId, (current) => {
+    if (TERMINAL_STATUSES.has(current.status)) {
+      return current;
+    }
+    return {
+      ...current,
+      status: "cancelling",
+      cancelRequestedAt: current.cancelRequestedAt || nowIso(),
+    };
+  });
+  if (TERMINAL_STATUSES.has(job.status)) {
+    return job;
+  }
 
   if (
     !job.processGroupPid
     && (!job.workerPid || job.workerPid === -1)
   ) {
-    return finalizeQueuedCancellation(store, jobId) || job;
+    return finalizeOrphanOrQueuedCancellation(store, jobId) || job;
   }
 
   if (!job.processGroupPid) {
+    // 若 worker 进程已崩溃退出，无需空等 3 秒，直接收敛终态。
+    if (job.workerPid > 0 && !isSignalTargetAlive(job.workerPid, kill)) {
+      return finalizeOrphanOrQueuedCancellation(store, jobId, {
+        allowDeadWorker: true,
+        kill,
+      }) || job;
+    }
     for (let attempt = 0; attempt < TIMEOUTS.CANCELLATION_MAX_ATTEMPTS; attempt += 1) {
       await sleep(TIMEOUTS.CANCELLATION_WAIT_MS);
       job = store.read(jobId) || job;
       if (TERMINAL_STATUSES.has(job.status) || job.processGroupPid) {
         break;
       }
+      if (job.workerPid > 0 && !isSignalTargetAlive(job.workerPid, kill)) {
+        break;
+      }
+    }
+    if (TERMINAL_STATUSES.has(job.status)) {
+      return job;
     }
     if (!job.processGroupPid) {
-      if (!job.workerPid || job.workerPid === -1) {
-        return finalizeQueuedCancellation(store, jobId) || job;
+      if (
+        !job.workerPid
+        || job.workerPid === -1
+        || !isSignalTargetAlive(job.workerPid, kill)
+      ) {
+        return finalizeOrphanOrQueuedCancellation(store, jobId, {
+          allowDeadWorker: true,
+          kill,
+        }) || job;
       }
       return job;
     }
@@ -557,7 +656,14 @@ async function requestCancellation(store, jobId, dependencies = {}) {
     if (error.code !== "ESRCH") {
       throw error;
     }
-    return store.read(jobId) || job;
+    const latest = store.read(jobId) || job;
+    if (!TERMINAL_STATUSES.has(latest.status)) {
+      return finalizeOrphanOrQueuedCancellation(store, jobId, {
+        allowDeadWorker: true,
+        kill,
+      }) || latest;
+    }
+    return latest;
   }
 
   for (let attempt = 0; attempt < TIMEOUTS.CANCELLATION_MAX_ATTEMPTS; attempt += 1) {
@@ -571,7 +677,14 @@ async function requestCancellation(store, jobId, dependencies = {}) {
       }
     }
     if (!processAlive) {
-      return store.read(jobId) || job;
+      const latest = store.read(jobId) || job;
+      if (!TERMINAL_STATUSES.has(latest.status)) {
+        return finalizeOrphanOrQueuedCancellation(store, jobId, {
+          allowDeadWorker: true,
+          kill,
+        }) || latest;
+      }
+      return latest;
     }
     await sleep(TIMEOUTS.CANCELLATION_WAIT_MS);
   }
@@ -583,7 +696,51 @@ async function requestCancellation(store, jobId, dependencies = {}) {
       throw error;
     }
   }
-  return store.read(jobId) || job;
+  const latest = store.read(jobId) || job;
+  if (!TERMINAL_STATUSES.has(latest.status)) {
+    return finalizeOrphanOrQueuedCancellation(store, jobId, {
+      allowDeadWorker: true,
+      kill,
+    }) || latest;
+  }
+  return latest;
+}
+
+async function stopAllActiveJobs(runtimeRoots, dependencies = {}) {
+  const kill = dependencies.kill || process.kill.bind(process);
+  const roots = Array.from(new Set((runtimeRoots || []).filter(Boolean)));
+  const stopped = [];
+  for (const root of roots) {
+    const jobsDir = path.join(root, "jobs");
+    if (!fs.existsSync(jobsDir)) {
+      continue;
+    }
+    const store = new JobStore(root);
+    for (const name of fs.readdirSync(jobsDir)) {
+      if (!/^[a-f0-9]{32}\.json$/.test(name)) {
+        continue;
+      }
+      const id = name.slice(0, -5);
+      const job = store.readSafe(id);
+      if (!job || TERMINAL_STATUSES.has(job.status)) {
+        continue;
+      }
+      try {
+        await requestCancellation(store, id, dependencies);
+      } catch (error) {
+        // 单个任务停止失败不阻塞其余任务回收
+      }
+      if (job.workerPid && job.workerPid > 0) {
+        try {
+          kill(job.workerPid, "SIGTERM");
+        } catch (error) {
+          // ignore ESRCH
+        }
+      }
+      stopped.push(id);
+    }
+  }
+  return stopped;
 }
 
 module.exports = {
@@ -591,4 +748,5 @@ module.exports = {
   TERMINAL_STATUSES,
   nowIso,
   requestCancellation,
+  stopAllActiveJobs,
 };

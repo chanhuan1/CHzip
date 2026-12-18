@@ -9,14 +9,128 @@
 }(typeof window !== "undefined" ? window : globalThis, function () {
     "use strict";
 
-    function compareNodes(a, b) {
-        if (a.type !== b.type) {
-            return a.type === "directory" ? -1 : 1;
+    const SORT_KEYS = new Set(["name", "modified", "type", "size"]);
+
+    function fileTypeLabel(name, isDirectory = false) {
+        if (isDirectory) {
+            return "文件夹";
         }
-        return a.name.localeCompare(b.name, undefined, {
+        const text = String(name || "");
+        const lastDot = text.lastIndexOf(".");
+        if (lastDot < 0 || lastDot === text.length - 1) {
+            return "文件";
+        }
+        const extension = text.slice(lastDot + 1).toUpperCase();
+        const aliases = {
+            JPG: "JPEG",
+            TIF: "TIFF",
+        };
+        return aliases[extension] || extension.slice(0, 8);
+    }
+
+    function defaultSortDirection(key) {
+        return key === "size" || key === "modified" ? "desc" : "asc";
+    }
+
+    function normalizeSortOptions(options = {}) {
+        const key = SORT_KEYS.has(options.key) ? options.key : "name";
+        const direction = options.direction === "desc" || options.direction === "asc"
+            ? options.direction
+            : defaultSortDirection(key);
+        return {
+            key,
+            direction,
+            directoryStats: options.directoryStats || null,
+        };
+    }
+
+    function compareNames(aName, bName) {
+        return String(aName || "").localeCompare(String(bName || ""), undefined, {
             numeric: true,
             sensitivity: "base",
         });
+    }
+
+    function nodeDisplayName(node) {
+        if (node?.name) {
+            return String(node.name);
+        }
+        const normalized = String(node?.path || "").replace(/\\/g, "/");
+        return normalized.slice(normalized.lastIndexOf("/") + 1);
+    }
+
+    function compareTreeNodes(a, b, options = {}) {
+        if (a.type !== b.type) {
+            return a.type === "directory" ? -1 : 1;
+        }
+        const { key, direction, directoryStats } = normalizeSortOptions(options);
+        const dir = direction === "desc" ? -1 : 1;
+        const nameA = nodeDisplayName(a);
+        const nameB = nodeDisplayName(b);
+
+        if (key === "size") {
+            const sizeA = a.type === "directory"
+                ? Number(directoryStats?.get(a)?.totalSize ?? a.size ?? 0)
+                : Number(a.size || 0);
+            const sizeB = b.type === "directory"
+                ? Number(directoryStats?.get(b)?.totalSize ?? b.size ?? 0)
+                : Number(b.size || 0);
+            if (sizeA !== sizeB) {
+                return (sizeA - sizeB) * dir;
+            }
+        } else if (key === "modified") {
+            const modA = String(a.modified || "").trim();
+            const modB = String(b.modified || "").trim();
+            if (Boolean(modA) !== Boolean(modB)) {
+                return modA ? -1 : 1;
+            }
+            if (modA !== modB) {
+                return modA.localeCompare(modB) * dir;
+            }
+        } else if (key === "type") {
+            const typeA = fileTypeLabel(nameA, a.type === "directory");
+            const typeB = fileTypeLabel(nameB, b.type === "directory");
+            const typeDiff = compareNames(typeA, typeB);
+            if (typeDiff !== 0) {
+                return typeDiff * dir;
+            }
+        }
+
+        const nameDiff = compareNames(nameA, nameB);
+        if (nameDiff !== 0) {
+            return key === "name" ? nameDiff * dir : nameDiff;
+        }
+        return String(a.path || "").localeCompare(String(b.path || ""));
+    }
+
+    function sortTree(nodes, options = {}) {
+        if (!Array.isArray(nodes) || !nodes.length) {
+            return nodes || [];
+        }
+        const normalized = normalizeSortOptions(options);
+        const comparator = (a, b) => compareTreeNodes(a, b, normalized);
+        const walk = (list) => {
+            list.sort(comparator);
+            for (const node of list) {
+                if (node?.type === "directory" && Array.isArray(node.children) && node.children.length) {
+                    walk(node.children);
+                }
+            }
+        };
+        walk(nodes);
+        return nodes;
+    }
+
+    function sortEntries(entries, options = {}) {
+        if (!Array.isArray(entries) || entries.length <= 1) {
+            return Array.isArray(entries) ? entries.slice() : [];
+        }
+        const normalized = normalizeSortOptions(options);
+        return entries.slice().sort((a, b) => compareTreeNodes(a, b, normalized));
+    }
+
+    function compareNodes(a, b) {
+        return compareTreeNodes(a, b, { key: "name", direction: "asc" });
     }
 
     function buildTree(entries) {
@@ -277,12 +391,17 @@
     return {
         buildTree,
         collectDescendantFiles,
+        compareTreeNodes,
         computeDirectoryStats,
         computeSelectionCounts,
         createSearchScheduler,
+        defaultSortDirection,
+        fileTypeLabel,
         renderBatches,
         searchFiles,
         selectionState,
+        sortEntries,
+        sortTree,
         stateFromCounts,
     };
 }));

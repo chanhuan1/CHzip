@@ -1,7 +1,25 @@
 (function (root) {
     "use strict";
 
+    const CHEVRON_ICON = '<svg viewBox="0 0 12 12" focusable="false" aria-hidden="true">'
+        + '<path d="M4.2 2.5L7.8 6L4.2 9.5" fill="none" stroke="currentColor"'
+        + ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'
+        + "</svg>";
+
+    let activeDirectoryApi = null;
+
+    function resolveDirectoryApi(api) {
+        if (api) {
+            activeDirectoryApi = api;
+            return api;
+        }
+        return activeDirectoryApi;
+    }
+
     function formatSize(size) {
+        if (typeof root.CHzipPreview?.formatSize === "function") {
+            return root.CHzipPreview.formatSize(size);
+        }
         if (!Number.isFinite(Number(size))) {
             return "-";
         }
@@ -17,7 +35,10 @@
     }
 
     function setNotice(message, kind, state) {
-        const els = state.elements;
+        const els = state?.elements;
+        if (!els?.notice) {
+            return;
+        }
         els.notice.className = `notice ${kind || ""}`.trim();
         els.notice.textContent = message;
     }
@@ -153,7 +174,10 @@
     }
 
     function openPermissionDialog(error, state) {
-        const els = state.elements;
+        const els = state?.elements;
+        if (!els?.permissionDialog || !els?.permissionDialogMessage) {
+            return;
+        }
         const deniedPath = error?.details?.path
             || error?.path
             || state.filePath;
@@ -171,7 +195,8 @@
 
     function handlePermissionError(error, state) {
         if (!isPermissionError(error)) {
-            return false }
+            return false;
+        }
         recordDiagnosticError(error, state);
         openPermissionDialog(error, state);
         return true;
@@ -180,7 +205,9 @@
     function recordDiagnosticError(error, state) {
         state.lastRequestId = error?.requestId || "";
         state.diagnosticsReport = null;
-        state.elements.diagnosticsBtn.hidden = !state.filePath;
+        if (state.elements?.diagnosticsBtn) {
+            state.elements.diagnosticsBtn.hidden = !state.filePath;
+        }
     }
 
     function archiveTypeLabel(info) {
@@ -235,6 +262,18 @@
         try { els.filePath.title = info.filePath || ""; } catch { /* 单项失败不影响其他字段 */ }
         try { els.partCount.textContent = String(info.partCount || 1); } catch { /* 单项失败不影响其他字段 */ }
         try { renderWarnings(info.warnings, state); } catch { /* 单项失败不影响其他字段 */ }
+        try {
+            if (info.selectedFilePath && info.filePath
+                && info.selectedFilePath !== info.filePath) {
+                const notice = `已从后续分卷 ${info.selectedFileName} 进入，将自动定位首卷 ${info.fileName} 解压。`;
+                if (!els.warningList.hidden && els.warningList.textContent) {
+                    els.warningList.textContent = `${notice}；${els.warningList.textContent}`;
+                } else {
+                    els.warningList.hidden = false;
+                    els.warningList.textContent = notice;
+                }
+            }
+        } catch { /* 单项失败不影响其他字段 */ }
         try { renderVolumes(info.parts, state); } catch { /* 单项失败不影响其他字段 */ }
         try {
             if (info.tool) {
@@ -283,7 +322,8 @@
         return typeof root === "string" ? root : root.path;
     }
 
-    function selectDirectoryNode(node, state) {
+    function selectDirectoryNode(node, state, api) {
+        const effectiveApi = resolveDirectoryApi(api);
         const els = state.elements;
         state.pendingDirectory = node.path;
         state.pendingDirectorySelectable = Boolean(node.canSelect);
@@ -291,14 +331,14 @@
         els.directoryDialogPath.title = node.path;
         els.chooseDirectoryBtn.disabled = !node.canSelect;
         els.createDirectoryBtn.disabled = !node.canSelect;
-        const root = currentBrowsingRoot(state);
-        els.directoryUpBtn.disabled = !root
-            || state.pendingDirectory === directoryRootPath(root);
-        renderDirectoryTree(state);
+        const rootNode = currentBrowsingRoot(state);
+        els.directoryUpBtn.disabled = !rootNode
+            || state.pendingDirectory === directoryRootPath(rootNode);
+        renderDirectoryTree(state, effectiveApi);
     }
 
     function appendDirectoryNode(container, node, depth, state, api) {
-        const els = state.elements;
+        const effectiveApi = resolveDirectoryApi(api);
         const row = document.createElement("div");
         row.className = "directory-node-row";
         row.style.setProperty("--directory-depth", depth);
@@ -311,7 +351,7 @@
         const toggle = document.createElement("button");
         toggle.type = "button";
         toggle.className = "directory-node-toggle";
-        toggle.textContent = "›";
+        toggle.innerHTML = CHEVRON_ICON;
         toggle.title = "展开目录";
         toggle.disabled = !node.canBrowse;
         if (state.directoryExpanded.has(node.path)) {
@@ -321,12 +361,12 @@
             event.stopPropagation();
             if (state.directoryExpanded.has(node.path)) {
                 state.directoryExpanded.delete(node.path);
-                renderDirectoryTree(state);
+                renderDirectoryTree(state, effectiveApi);
                 return;
             }
             state.directoryExpanded.add(node.path);
-            renderDirectoryTree(state);
-            await loadDirectoryChildren(node.path, state, api);
+            renderDirectoryTree(state, effectiveApi);
+            await loadDirectoryChildren(node.path, state, effectiveApi);
         });
 
         const label = document.createElement("button");
@@ -334,7 +374,7 @@
         label.className = "directory-node-label";
         label.textContent = depth === 0 ? node.path : (node.name || node.path);
         label.title = node.path;
-        label.addEventListener("click", () => selectDirectoryNode(node, state));
+        label.addEventListener("click", () => selectDirectoryNode(node, state, effectiveApi));
 
         const status = document.createElement("small");
         status.textContent = node.canSelect ? "可选择" : "只读";
@@ -362,11 +402,12 @@
             return;
         }
         for (const child of listing.children) {
-            appendDirectoryNode(container, child, depth + 1, state, api);
+            appendDirectoryNode(container, child, depth + 1, state, effectiveApi);
         }
     }
 
     function renderDirectoryTree(state, api) {
+        const effectiveApi = resolveDirectoryApi(api);
         const els = state.elements;
         els.directoryTree.replaceChildren();
         if (!state.directoryRoots.length) {
@@ -376,24 +417,28 @@
             els.directoryTree.append(empty);
             return;
         }
-        for (const root of state.directoryRoots) {
+        for (const rootNode of state.directoryRoots) {
             appendDirectoryNode(els.directoryTree, {
-                name: directoryRootPath(root),
-                path: directoryRootPath(root),
-                canBrowse: root.canBrowse ?? true,
-                canSelect: root.canSelect ?? true,
-            }, 0, state, api);
+                name: directoryRootPath(rootNode),
+                path: directoryRootPath(rootNode),
+                canBrowse: rootNode.canBrowse ?? true,
+                canSelect: rootNode.canSelect ?? true,
+            }, 0, state, effectiveApi);
         }
     }
 
     async function loadDirectoryChildren(directoryPath, state, api, force = false) {
+        const effectiveApi = resolveDirectoryApi(api);
         const els = state.elements;
         if (!force && state.directoryCache.has(directoryPath)) {
             return state.directoryCache.get(directoryPath);
         }
+        if (!effectiveApi) {
+            return null;
+        }
         const requestId = state.directoryRequestId;
         try {
-            const result = await api.requestJson(api.apiUrl("directories", {
+            const result = await effectiveApi.requestJson(effectiveApi.apiUrl("directories", {
                 archivePath: state.filePath,
                 path: directoryPath,
             }));
@@ -401,12 +446,12 @@
                 return null;
             }
             state.directoryCache.set(directoryPath, result);
-            renderDirectoryTree(state, api);
+            renderDirectoryTree(state, effectiveApi);
             return result;
         } catch (error) {
             if (requestId === state.directoryRequestId) {
                 state.directoryExpanded.delete(directoryPath);
-                renderDirectoryTree(state, api);
+                renderDirectoryTree(state, effectiveApi);
                 setNotice(error.message, "error", state);
                 recordDiagnosticError(error, state);
             }
@@ -415,32 +460,34 @@
     }
 
     async function revealDirectoryPath(directoryPath, state, api) {
-        const root = state.directoryRoots
+        const effectiveApi = resolveDirectoryApi(api);
+        const rootNode = state.directoryRoots
             .filter((entry) => pathWithin(directoryRootPath(entry), directoryPath))
             .sort((a, b) => directoryRootPath(b).length - directoryRootPath(a).length)[0];
-        if (!root) {
+        if (!rootNode) {
             return;
         }
-        let current = directoryRootPath(root);
+        let current = directoryRootPath(rootNode);
         state.directoryExpanded.add(current);
-        await loadDirectoryChildren(current, state, api);
+        await loadDirectoryChildren(current, state, effectiveApi);
         const relative = directoryPath.slice(current.length)
             .split("/")
             .filter(Boolean);
         for (const segment of relative) {
             current = `${current.replace(/\/$/, "")}/${segment}`;
             state.directoryExpanded.add(current);
-            await loadDirectoryChildren(current, state, api);
+            await loadDirectoryChildren(current, state, effectiveApi);
         }
         const listing = state.directoryCache.get(directoryPath);
         selectDirectoryNode({
             path: directoryPath,
             canSelect: listing?.canSelect ?? true,
-        }, state);
+        }, state, effectiveApi);
     }
 
     async function loadDirectoryRoots(state, api) {
-        const result = await api.requestJson(api.apiUrl("directories", {
+        const effectiveApi = resolveDirectoryApi(api);
+        const result = await effectiveApi.requestJson(effectiveApi.apiUrl("directories", {
             archivePath: state.filePath,
         }));
         state.directoryRoots = result.roots || [];
@@ -450,18 +497,19 @@
     }
 
     async function refreshDirectoryRoots(state, api) {
+        const effectiveApi = resolveDirectoryApi(api);
         const requestId = ++state.directoryRequestId;
         state.directoryCache.clear();
         state.directoryExpanded.clear();
-        const result = await loadDirectoryRoots(state, api);
+        await loadDirectoryRoots(state, effectiveApi);
         if (requestId !== state.directoryRequestId) {
             return;
         }
         state.pendingDirectory = state.selectedDirectory;
         state.pendingDirectorySelectable = Boolean(state.pendingDirectory);
-        renderDirectoryTree(state, api);
+        renderDirectoryTree(state, effectiveApi);
         if (state.pendingDirectory) {
-            await revealDirectoryPath(state.pendingDirectory, state, api);
+            await revealDirectoryPath(state.pendingDirectory, state, effectiveApi);
         }
     }
 
@@ -488,22 +536,22 @@
     }
 
     async function goUpDirectory(state, api) {
-        const els = state.elements;
-        const root = currentBrowsingRoot(state);
-        if (!root) {
+        const effectiveApi = resolveDirectoryApi(api);
+        const rootNode = currentBrowsingRoot(state);
+        if (!rootNode) {
             return;
         }
-        const rootPath = directoryRootPath(root);
+        const rootPath = directoryRootPath(rootNode);
         const parent = state.pendingDirectory.replace(/\/[^/]+\/?$/, "") || "/";
         const target = pathWithin(rootPath, parent) ? parent : rootPath;
         try {
-            const listing = await loadDirectoryChildren(target, state, api);
+            const listing = await loadDirectoryChildren(target, state, effectiveApi);
             selectDirectoryNode({
                 path: target,
                 canSelect: listing?.canSelect ?? (target === rootPath
-                    ? (root.canSelect ?? true)
+                    ? (rootNode.canSelect ?? true)
                     : false),
-            }, state);
+            }, state, effectiveApi);
         } catch (error) {
             setNotice(error.message, "error", state);
             if (!handlePermissionError(error, state)) {
@@ -529,6 +577,7 @@
     }
 
     async function createDirectory(state, api) {
+        const effectiveApi = resolveDirectoryApi(api);
         const els = state.elements;
         const name = els.createDirectoryNameInput.value.trim();
         if (!name) {
@@ -537,16 +586,16 @@
         }
         els.confirmCreateDirectoryBtn.disabled = true;
         try {
-            const result = await api.postApi("create-directory", {
+            const result = await effectiveApi.postApi("create-directory", {
                 archivePath: state.filePath,
                 parentPath: state.pendingDirectory,
                 name,
             });
             state.directoryCache.delete(state.pendingDirectory);
-            await loadDirectoryChildren(state.pendingDirectory, state, api, true);
+            await loadDirectoryChildren(state.pendingDirectory, state, effectiveApi, true);
             state.directoryExpanded.add(state.pendingDirectory);
             closeCreateDirectoryDialog(state);
-            selectDirectoryNode(result, state);
+            selectDirectoryNode(result, state, effectiveApi);
         } catch (error) {
             setCreateDirectoryError(error.message, state);
         } finally {

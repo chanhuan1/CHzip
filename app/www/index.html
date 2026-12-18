@@ -157,7 +157,7 @@
                                 aria-label="清除搜索" hidden>×</button>
                         </label>
                         <span id="treeSearchSummary" class="tree-search-summary" role="status" aria-live="polite" hidden></span>
-                        <div class="view-switch" role="tablist" aria-label="视图切换">
+                        <div class="view-switch" role="group" aria-label="视图切换">
                             <button id="viewListBtn" class="view-switch-btn is-active" type="button" aria-pressed="true" title="列表视图">
                                 <svg viewBox="0 0 16 16" focusable="false" aria-hidden="true"><path d="M2 3.5h12M2 8h12M2 12.5h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
                                 <span>列表</span>
@@ -174,16 +174,24 @@
                         <span id="mojibakeBannerActions" class="mojibake-banner-actions"></span>
                     </div>
 
-                    <div class="tree-column-header" aria-hidden="true">
-                        <span></span>
-                        <span></span>
-                        <span></span>
-                        <span></span>
-                        <span class="tree-col-name">名称</span>
-                        <span class="tree-col-modified">修改时间</span>
-                        <span class="tree-col-type">类型</span>
-                        <span class="tree-col-size">大小</span>
-                        <span></span>
+                    <div id="treeColumnHeader" class="tree-column-header" role="group" aria-label="文件列表排序">
+                        <span aria-hidden="true"></span>
+                        <span aria-hidden="true"></span>
+                        <span aria-hidden="true"></span>
+                        <span aria-hidden="true"></span>
+                        <button class="tree-col-btn tree-col-name is-sorted" type="button" data-sort-key="name" data-sort-dir="asc" aria-pressed="true" aria-label="按名称排序（当前升序）" disabled>
+                            <span>名称</span><span class="tree-sort-indicator" aria-hidden="true"></span>
+                        </button>
+                        <button class="tree-col-btn tree-col-modified" type="button" data-sort-key="modified" aria-pressed="false" aria-label="按修改时间排序" disabled>
+                            <span>修改时间</span><span class="tree-sort-indicator" aria-hidden="true"></span>
+                        </button>
+                        <button class="tree-col-btn tree-col-type" type="button" data-sort-key="type" aria-pressed="false" aria-label="按类型排序" disabled>
+                            <span>类型</span><span class="tree-sort-indicator" aria-hidden="true"></span>
+                        </button>
+                        <button class="tree-col-btn tree-col-size" type="button" data-sort-key="size" aria-pressed="false" aria-label="按大小排序" disabled>
+                            <span>大小</span><span class="tree-sort-indicator" aria-hidden="true"></span>
+                        </button>
+                        <span aria-hidden="true"></span>
                     </div>
                     <div id="fileTree" class="file-tree" aria-label="压缩包文件树">
                         <div class="tree-empty">尚未载入压缩包目录</div>
@@ -234,7 +242,10 @@
                                     同名文件冲突策略的说明
                                     <button type="button" class="field-hint-toggle"
                                         aria-label="查看冲突策略说明"
-                                        title="自动重命名会创建新目录；覆盖、跳过和保留较新会复用同名目录处理已有文件。默认开启的自动拍平也可能调整输出目录中的同名单层结构。">?</button>
+                                        aria-describedby="conflictHintPopover">?</button>
+                                    <span id="conflictHintPopover" class="field-hint-popover" role="tooltip">
+                                        自动重命名会创建新目录；覆盖、跳过和保留较新会复用同名目录处理已有文件。默认开启的自动拍平也可能调整输出目录中的同名单层结构。
+                                    </span>
                                 </small>
                             </div>
 
@@ -325,6 +336,7 @@
                     <h3 id="createDirectoryDialogTitle">新建文件夹</h3>
                     <p>在当前选择的目录中创建文件夹。</p>
                 </div>
+                <button id="closeCreateDirectoryDialogBtn" class="dialog-close" type="button" aria-label="关闭新建文件夹">×</button>
             </div>
             <div class="create-directory-body">
                 <label class="field">

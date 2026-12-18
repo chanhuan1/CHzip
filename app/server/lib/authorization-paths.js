@@ -45,20 +45,24 @@ function emptySnapshot() {
  * 只保留非空的绝对路径，结果去重。
  */
 function parsePathList(value) {
-  const text = String(value || "").trim();
-  if (!text) {
-    return [];
-  }
   let values;
-  if (text.startsWith("[")) {
-    try {
-      const parsed = JSON.parse(text);
-      values = Array.isArray(parsed) ? parsed : [];
-    } catch (error) {
-      values = [];
-    }
+  if (Array.isArray(value)) {
+    values = value;
   } else {
-    values = text.split(/[\r\n;:]+/);
+    const text = String(value || "").trim();
+    if (!text) {
+      return [];
+    }
+    if (text.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(text);
+        values = Array.isArray(parsed) ? parsed : [];
+      } catch (error) {
+        values = [];
+      }
+    } else {
+      values = text.split(/[\r\n;:]+/);
+    }
   }
   return Array.from(new Set(
     values
@@ -79,10 +83,10 @@ function normalizeSnapshot(value) {
     version: SNAPSHOT_VERSION,
     updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : "",
     accessiblePaths: Array.isArray(value.accessiblePaths)
-      ? parsePathList(JSON.stringify(value.accessiblePaths))
+      ? parsePathList(value.accessiblePaths)
       : [],
     sharePaths: Array.isArray(value.sharePaths)
-      ? parsePathList(JSON.stringify(value.sharePaths))
+      ? parsePathList(value.sharePaths)
       : [],
   };
 }

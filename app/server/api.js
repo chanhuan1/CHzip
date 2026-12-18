@@ -190,13 +190,13 @@ async function routeRequest(api, request, services) {
   } else if (api === "comment") {
     if (request.body && request.body.comment !== undefined) {
       data = await services.comment({
-        path: request.body.path,
+        path: request.body.path || request.query.path,
         comment: request.body.comment,
         requestId,
       });
     } else {
       data = await services.comment({
-        path: request.query.path,
+        path: request.query.path || request.body?.path,
         requestId,
       });
     }
@@ -271,16 +271,10 @@ async function main() {
       runDueCleanup(services.store, services.logger);
     }
 
-    // F7：extract/status/jobs 三个入口顺带唤起排队任务（双保险——
-    // services.status/listJobs 内部也调，extract 是新任务入口，先唤起再创建
-    // 可让「刚腾出名额 + 新任务到来」时老任务优先启动，符合 FIFO）。
-    // 不再 429 硬拒绝：满员的任务保持 queued，由 spawnQueued 腾出名额时唤起。
-    if (
-      api === "extract"
-      || api === "status"
-      || api === "jobs"
-      || api === "test"
-    ) {
+    // F7：extract/test 是新任务入口，先唤起再创建可让「刚腾出名额 + 新任务到来」
+    // 时老任务优先启动（FIFO）。status/jobs 已在各自 service 方法内部调用
+    // spawnQueued()，此处不再重复调用，避免每次轮询双倍抢锁和双倍扫目录。
+    if (api === "extract" || api === "test") {
       services.spawnQueued();
     }
 
@@ -329,7 +323,20 @@ async function main() {
 
 async function runCli() {
   const isWorker = process.argv[2] === "--worker";
+  const isStopAll = process.argv[2] === "--stop-all";
   try {
+    if (isStopAll) {
+      const os = require("node:os");
+      const path = require("node:path");
+      const { stopAllActiveJobs } = require("./lib/jobs");
+      await stopAllActiveJobs([
+        process.env.CHZIP_RUNTIME_ROOT,
+        process.env.TRIM_PKGTMP,
+        process.env.TRIM_PKGVAR,
+        path.join(os.tmpdir(), "CHzip"),
+      ]);
+      return;
+    }
     if (isWorker) {
       const jobId = process.argv[3];
       // 惰性加载：解压 worker 及其依赖（engine/jobs/sevenzip/nested/source）

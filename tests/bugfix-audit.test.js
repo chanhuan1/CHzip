@@ -357,7 +357,7 @@ test("selective worker reuses the CGI-validated listing when source fingerprint 
   assert.deepEqual(job.validatedListing.sourceFingerprint, job.sourceFingerprint);
   assert.equal(job.validatedListing.entryCount, 1);
   assert.equal(job.validatedListing.format, "zip");
-  assert.deepEqual(job.validatedListing.entryPaths, ["test.txt"]);
+  assert.equal("entryPaths" in job.validatedListing, false);
   assert.equal(listCalls, 1);
 
   await runWorker(result.jobId, {

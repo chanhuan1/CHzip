@@ -60,8 +60,8 @@ function nestedError(code, message) {
 function collectInnerTars(rootDir) {
   const found = [];
   const queue = [rootDir];
-  while (queue.length > 0) {
-    const current = queue.shift();
+  for (let index = 0; index < queue.length; index += 1) {
+    const current = queue[index];
     for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
       const entryPath = path.join(current, entry.name);
       if (entry.isSymbolicLink()) {

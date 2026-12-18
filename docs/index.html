@@ -1,2070 +1,709 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CHzip · 飞牛智能分卷解压 官方下载与使用指南</title>
-<meta name="description" content="CHzip 是一款面向 fnOS（飞牛私有云）文件管理器右键生态的专业解压与归档工具，支持文件头识别、智能分卷合并、免解压文件树浏览、代码/图片免解压预览、多编码防乱码与安全密码管理。">
-<meta name="theme-color" content="#070b16">
-<meta name="color-scheme" content="dark">
-<link rel="canonical" href="https://chanhuan.dpdns.org/">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="CHzip">
-<meta property="og:title" content="CHzip · 飞牛智能分卷解压 官方下载与使用指南">
-<meta property="og:description" content="面向 fnOS 文件管理器右键场景的专业解压工具：文件头识别 · 智能分卷合并 · 文件免解压秒开 · 多编码防乱码 · 密码管理。">
-<meta property="og:url" content="https://chanhuan.dpdns.org/">
-<meta property="og:image" content="https://chanhuan.dpdns.org/images/1.png">
-<meta property="og:image:width" content="1440">
-<meta property="og:image:height" content="1000">
-<meta property="og:locale" content="zh_CN">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="CHzip · 飞牛智能分卷解压">
-<meta name="twitter:description" content="面向 fnOS 的专业解压工具：文件头识别、智能分卷合并、免解压预览、多编码防乱码。">
-<meta name="twitter:image" content="https://chanhuan.dpdns.org/images/1.png">
-<link rel="icon" type="image/png" href="ICON_256.PNG">
-<style>
-:root {
-  --bg: #070b16;
-  --bg2: #0d1426;
-  --card: rgba(20, 28, 48, 0.72);
-  --card-hover: rgba(26, 38, 66, 0.82);
-  --line: rgba(120, 150, 220, 0.16);
-  --line-bright: rgba(140, 175, 255, 0.35);
-  --fg: #eaf0ff;
-  --dim: #93a2c4;
-  --dimmer: #64748b;
-  --acc: #3b82f6;
-  --acc-glow: rgba(59, 130, 246, 0.35);
-  --acc2: #6366f1;
-  --acc3: #06b6d4;
-  --ok: #10b981;
-  --warn: #f59e0b;
-  --err: #ef4444;
-  --radius: 16px;
-  --radius-sm: 10px;
-  --mono: ui-monospace, SFMono-Regular, "Cascadia Code", Consolas, "Liberation Mono", Menlo, monospace;
-}
-
-* { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; scroll-behavior: smooth; }
-:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
-}
-section { scroll-margin-top: 72px; }
-.ico svg, .ft-icon svg, .badge svg, .gallery-tab svg, .note .ni svg { width: 1em; height: 1em; display: inline-block; vertical-align: -0.125em; fill: currentColor; }
-.ico svg { width: 24px; height: 24px; }
-.ft-icon svg { width: 20px; height: 20px; }
-.logo-badge svg { width: 14px; height: 14px; vertical-align: -1px; }
-body {
-  background: var(--bg);
-  color: var(--fg);
-  min-height: 100vh;
-  font: 15px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
-}
-
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(900px 520px at 12% -8%, rgba(59, 130, 246, 0.28), transparent 62%),
-    radial-gradient(760px 480px at 92% 4%, rgba(99, 102, 241, 0.24), transparent 60%),
-    radial-gradient(700px 500px at 50% 108%, rgba(16, 185, 129, 0.12), transparent 62%),
-    linear-gradient(180deg, var(--bg) 0%, var(--bg2) 55%, #050811 100%);
-}
-
-.wrap {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 0 24px;
-}
-
-a { color: var(--acc); text-decoration: none; transition: color 0.15s; }
-a:hover { text-decoration: underline; color: #60a5fa; }
-
-/* 导航栏 */
-nav {
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  background: rgba(7, 11, 22, 0.82);
-  border-bottom: 1px solid var(--line);
-}
-.nav-inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 60px;
-}
-.nav-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 700;
-  font-size: 17px;
-  color: var(--fg);
-  text-decoration: none;
-}
-.nav-brand img {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  box-shadow: 0 2px 10px rgba(59, 130, 246, 0.4);
-}
-.nav-links {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  font-size: 14px;
-}
-.nav-links a {
-  color: var(--dim);
-  font-weight: 500;
-}
-.nav-links a:hover {
-  color: var(--fg);
-  text-decoration: none;
-}
-.nav-action {
-  padding: 6px 14px;
-  border-radius: 8px;
-  background: rgba(59, 130, 246, 0.15);
-  border: 1px solid rgba(59, 130, 246, 0.4);
-  color: #93c5fd !important;
-  font-weight: 600;
-}
-.nav-action:hover {
-  background: rgba(59, 130, 246, 0.3) !important;
-}
-
-/* 顶部 Hero */
-header {
-  padding: 64px 0 44px;
-  text-align: center;
-}
-.logo-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 14px;
-  border-radius: 999px;
-  background: rgba(59, 130, 246, 0.12);
-  border: 1px solid rgba(59, 130, 246, 0.3);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: #93c5fd;
-  text-transform: uppercase;
-  margin-bottom: 20px;
-}
-.logo-badge .dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--acc), var(--acc2));
-  box-shadow: 0 0 12px rgba(59, 130, 246, 0.9);
-  animation: pulse 2s infinite ease-in-out;
-}
-@keyframes pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.6; transform: scale(0.85); }
-}
-
-.hero-icon {
-  width: 96px;
-  height: 96px;
-  border-radius: 24px;
-  box-shadow: 0 12px 36px -8px rgba(59, 130, 246, 0.5);
-  margin-bottom: 18px;
-  transition: transform 0.3s;
-}
-.hero-icon:hover {
-  transform: translateY(-3px) scale(1.03);
-}
-
-h1 {
-  margin: 12px 0 16px;
-  font-size: clamp(32px, 5.2vw, 50px);
-  line-height: 1.18;
-  letter-spacing: -0.02em;
-  background: linear-gradient(120deg, #ffffff 10%, #a5c7ff 50%, #c8b4ff 95%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-.sub {
-  max-width: 720px;
-  margin: 0 auto;
-  color: var(--dim);
-  font-size: 16.5px;
-  line-height: 1.7;
-}
-.badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  justify-content: center;
-  margin-top: 26px;
-}
-.badge {
-  padding: 6px 14px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.035);
-  font-size: 13px;
-  color: var(--dim);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.badge b {
-  color: #c9d8ff;
-  font-weight: 600;
-}
-
-/* 通用区块 */
-section {
-  padding: 38px 0;
-}
-.section-head {
-  margin-bottom: 22px;
-}
-h2 {
-  font-size: 23px;
-  margin: 0 0 6px;
-  letter-spacing: -0.01em;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-h2::before {
-  content: "";
-  width: 4px;
-  height: 20px;
-  border-radius: 3px;
-  background: linear-gradient(180deg, var(--acc), var(--acc2));
-}
-.lead {
-  color: var(--dim);
-  margin: 0;
-  font-size: 14.5px;
-}
-
-.grid {
-  display: grid;
-  gap: 18px;
-  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-}
-.grid > * { min-width: 0; }
-
-.card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 24px;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  transition: border-color 0.2s, transform 0.2s, background 0.2s;
-}
-.card:hover {
-  border-color: var(--line-bright);
-  background: var(--card-hover);
-  transform: translateY(-2px);
-}
-.card-featured {
-  border-color: rgba(59, 130, 246, 0.45);
-  background: rgba(22, 34, 62, 0.78);
-}
-.card-featured::before {
-  content: "推荐架构";
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  background: linear-gradient(135deg, var(--acc), var(--acc2));
-  color: #fff;
-  letter-spacing: 0.05em;
-}
-
-.card .ico {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  font-size: 21px;
-  margin-bottom: 14px;
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.22), rgba(99, 102, 241, 0.18));
-  border: 1px solid rgba(120, 150, 220, 0.22);
-}
-.card h3 {
-  margin: 0 0 6px;
-  font-size: 18px;
-  color: #fff;
-}
-.card .meta {
-  font-size: 12.5px;
-  color: #8fa0c7;
-  margin-bottom: 14px;
-  font-family: var(--mono);
-  background: rgba(0, 0, 0, 0.25);
-  padding: 4px 8px;
-  border-radius: 6px;
-  display: inline-block;
-  align-self: flex-start;
-}
-.card p {
-  margin: 0 0 16px;
-  color: var(--dim);
-  font-size: 14px;
-  line-height: 1.65;
-}
-.card ul {
-  margin: 0 0 20px;
-  padding-left: 20px;
-  color: var(--dim);
-  font-size: 13.5px;
-}
-.card li { margin-bottom: 6px; }
-.card li b { color: #e2e8f0; }
-
-.sha-box {
-  margin: 0 0 18px;
-  padding: 9px 11px;
-  border-radius: 8px;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  font-size: 11.5px;
-  font-family: var(--mono);
-  color: #a0aec0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.sha-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 10px 18px;
-  border-radius: 10px;
-  font-weight: 600;
-  font-size: 14px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--fg);
-  cursor: pointer;
-  transition: 0.16s;
-  text-align: center;
-  font-family: inherit;
-}
-.btn:hover {
-  border-color: var(--line-bright);
-  text-decoration: none;
-  background: rgba(255, 255, 255, 0.1);
-  transform: translateY(-1px);
-}
-.btn.primary {
-  background: linear-gradient(135deg, var(--acc), var(--acc2));
-  border-color: transparent;
-  color: #fff;
-  box-shadow: 0 8px 22px -6px rgba(59, 130, 246, 0.7);
-}
-.btn.primary:hover {
-  box-shadow: 0 10px 26px -4px rgba(59, 130, 246, 0.85);
-  background: linear-gradient(135deg, #4b8df8, #6d70f8);
-}
-.btn.secondary {
-  background: rgba(255, 255, 255, 0.04);
-}
-.btns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 9px;
-  margin-top: auto;
-}
-.btns .btn { flex: 1 1 130px; }
-
-/* 截图轮播 / 切换卡 */
-.gallery-card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 22px;
-  backdrop-filter: blur(14px);
-}
-.gallery-nav {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 18px;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 14px;
-}
-.gallery-tab {
-  padding: 8px 16px;
-  border-radius: 8px;
-  font-size: 13.5px;
-  font-weight: 600;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--dim);
-  cursor: pointer;
-  transition: 0.15s;
-}
-.gallery-tab:hover {
-  color: #fff;
-  border-color: var(--line-bright);
-  background: rgba(255, 255, 255, 0.06);
-}
-.gallery-tab.active {
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.28), rgba(99, 102, 241, 0.2));
-  border-color: rgba(59, 130, 246, 0.6);
-  color: #fff;
-  box-shadow: 0 0 16px rgba(59, 130, 246, 0.25);
-}
-.gallery-view {
-  position: relative;
-  border-radius: 12px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #02050b;
-  min-height: 380px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.gallery-view img {
-  width: 100%;
-  height: auto;
-  display: block;
-  cursor: zoom-in;
-  transition: transform 0.2s ease;
-}
-.gallery-caption {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 12px 18px;
-  background: linear-gradient(0deg, rgba(7, 11, 22, 0.92) 0%, rgba(7, 11, 22, 0.6) 80%, transparent 100%);
-  font-size: 13.5px;
-  color: #e2e8f0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.gallery-caption span {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.zoom-hint {
-  font-size: 12px;
-  color: var(--dim);
-  background: rgba(255, 255, 255, 0.1);
-  padding: 3px 8px;
-  border-radius: 4px;
-}
-
-/* 步骤网格 */
-.grid.steps-grid {
-  grid-template-columns: repeat(3, 1fr);
-}
-@media (max-width: 860px) {
-  .grid.steps-grid {
-    grid-template-columns: 1fr;
-  }
-}
-.steps {
-  counter-reset: s;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.steps li {
-  counter-increment: s;
-  position: relative;
-  padding: 0 0 22px 38px;
-  border-left: 1px solid var(--line);
-  margin-left: 12px;
-}
-.steps li:last-child {
-  border-left-color: transparent;
-  padding-bottom: 0;
-}
-.steps li::before {
-  content: counter(s);
-  position: absolute;
-  left: -13px;
-  top: -2px;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 12px;
-  font-weight: 700;
-  font-family: var(--mono);
-  background: var(--bg2);
-  border: 1px solid rgba(120, 160, 255, 0.45);
-  color: #b7caff;
-}
-.steps .t {
-  font-weight: 600;
-  margin-bottom: 5px;
-  color: #f1f5f9;
-  font-size: 14.5px;
-}
-.steps .d {
-  color: var(--dim);
-  font-size: 13.5px;
-  line-height: 1.6;
-}
-
-/* 核心特性 6 网格 */
-.feats {
-  display: grid;
-  gap: 16px;
-  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-}
-.feat {
-  padding: 20px;
-  border-radius: 14px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.025);
-  transition: border-color 0.2s, background 0.2s;
-}
-.feat:hover {
-  border-color: var(--line-bright);
-  background: rgba(255, 255, 255, 0.045);
-}
-.feat .ft {
-  font-weight: 600;
-  margin-bottom: 8px;
-  font-size: 15.5px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #f8fafc;
-}
-.feat .ft-icon {
-  font-size: 20px;
-}
-.feat .fd {
-  color: var(--dim);
-  font-size: 13.5px;
-  line-height: 1.68;
-}
-
-/* 代码块 */
-.codeblock {
-  margin: 10px 0 0;
-  border-radius: 10px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  background: rgba(4, 8, 18, 0.85);
-}
-.codeblock pre {
-  margin: 0;
-  padding: 12px 14px;
-  font-family: var(--mono);
-  font-size: 12.5px;
-  line-height: 1.65;
-  color: #cbd8f5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-.cbhead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 6px 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border-bottom: 1px solid var(--line);
-}
-.cblang {
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #7b8aae;
-  font-family: var(--mono);
-}
-.copy {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  font-size: 11.5px;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--dim);
-  cursor: pointer;
-  font-family: inherit;
-  transition: 0.15s;
-}
-.copy:hover {
-  color: #fff;
-  border-color: rgba(140, 170, 255, 0.55);
-  background: rgba(59, 130, 246, 0.25);
-}
-
-/* 提示条 */
-.note {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-  padding: 16px 20px;
-  border-radius: 13px;
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  background: rgba(245, 158, 11, 0.08);
-  font-size: 14px;
-  margin: 18px 0;
-}
-.note .ni { flex: none; font-size: 20px; line-height: 1.4; }
-.note .nt { color: #fde68a; line-height: 1.65; }
-.note b { color: #fbbf24; }
-
-.note.info {
-  border-color: rgba(59, 130, 246, 0.35);
-  background: rgba(59, 130, 246, 0.08);
-}
-.note.info .nt { color: #bfdbfe; }
-.note.info b { color: #60a5fa; }
-
-/* 表格 */
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13.5px;
-}
-th, td {
-  padding: 12px 14px;
-  text-align: left;
-  border-bottom: 1px solid var(--line);
-}
-th {
-  color: #a9b8d8;
-  font-weight: 600;
-  font-size: 12.5px;
-  letter-spacing: 0.04em;
-  background: rgba(255, 255, 255, 0.02);
-}
-td { color: var(--dim); }
-td:first-child { color: var(--fg); font-weight: 500; }
-.mono { font-family: var(--mono); font-size: 12.5px; }
-.tblwrap {
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  background: rgba(255, 255, 255, 0.02);
-}
-.tag-ok {
-  display: inline-block;
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: rgba(16, 185, 129, 0.15);
-  color: #34d399;
-  font-size: 11.5px;
-  font-weight: 600;
-}
-.tag-blue {
-  display: inline-block;
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: rgba(59, 130, 246, 0.15);
-  color: #93c5fd;
-  font-size: 11.5px;
-  font-weight: 600;
-}
-
-/* 更新日志 */
-.changelog {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--card);
-  overflow: hidden;
-}
-.changelog-loading {
-  padding: 24px;
-  text-align: center;
-  color: var(--dim);
-  font-size: 13.5px;
-}
-.logitem {
-  padding: 18px 22px;
-  border-bottom: 1px solid var(--line);
-}
-.logitem:last-child { border-bottom: none; }
-.logitem.is-latest {
-  background: rgba(59, 130, 246, 0.08);
-}
-.loghead {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 10px;
-}
-.logver {
-  font-family: var(--mono);
-  font-size: 14.5px;
-  font-weight: 700;
-  color: var(--fg);
-}
-.logdate {
-  color: var(--dim);
-  font-size: 12.5px;
-}
-.logbadge {
-  padding: 2px 9px;
-  border-radius: 20px;
-  font-size: 11.5px;
-  font-weight: 600;
-  background: rgba(59, 130, 246, 0.2);
-  color: #93c5fd;
-  border: 1px solid rgba(59, 130, 246, 0.4);
-}
-.logkind {
-  padding: 2px 9px;
-  border-radius: 20px;
-  font-size: 11.5px;
-  font-weight: 600;
-}
-.logkind.k-add {
-  background: rgba(16, 185, 129, 0.15);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.3);
-}
-.logkind.k-fix {
-  background: rgba(245, 158, 11, 0.15);
-  color: #fbbf24;
-  border: 1px solid rgba(245, 158, 11, 0.3);
-}
-.logkind.k-chg {
-  background: rgba(99, 102, 241, 0.15);
-  color: #a5b4fc;
-  border: 1px solid rgba(99, 102, 241, 0.3);
-}
-.loglist {
-  list-style: none;
-  display: grid;
-  gap: 7px;
-  margin: 0;
-  padding: 0;
-}
-.loglist li {
-  position: relative;
-  padding-left: 18px;
-  font-size: 13.5px;
-  color: #cbd5e1;
-  line-height: 1.65;
-}
-.loglist li::before {
-  content: "";
-  position: absolute;
-  left: 3px;
-  top: 9px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--dim);
-}
-.logitem.collapsed { display: none; }
-.log-toggle {
-  display: flex;
-  justify-content: center;
-  padding: 14px 0 6px;
-}
-.log-toggle button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 20px;
-  border-radius: 10px;
-  cursor: pointer;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--dim);
-  font-size: 13px;
-  font-family: inherit;
-  transition: 0.15s;
-}
-.log-toggle button:hover {
-  color: #fff;
-  border-color: var(--line-bright);
-  background: rgba(59, 130, 246, 0.2);
-}
-
-/* FAQ 手风琴 */
-.faq-list {
-  display: grid;
-  gap: 12px;
-}
-.faq-item {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--card);
-  overflow: hidden;
-  transition: border-color 0.2s;
-}
-.faq-item:hover {
-  border-color: var(--line-bright);
-}
-.faq-q {
-  padding: 16px 20px;
-  font-weight: 600;
-  font-size: 15px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  user-select: none;
-  font-family: inherit;
-  width: 100%;
-  text-align: left;
-  background: none;
-  border: 0;
-  color: var(--fg);
-}
-.faq-q .arrow {
-  transition: transform 0.2s;
-  color: var(--dim);
-  font-size: 14px;
-}
-.faq-item.open .faq-q .arrow {
-  transform: rotate(180deg);
-  color: var(--acc);
-}
-.faq-a {
-  display: none;
-  padding: 0 20px 18px;
-  color: var(--dim);
-  font-size: 14px;
-  line-height: 1.7;
-  border-top: 1px solid rgba(255, 255, 255, 0.04);
-  padding-top: 12px;
-}
-.faq-item.open .faq-a {
-  display: block;
-}
-
-/* 模态框灯箱 (Modal Lightbox) */
-.lightbox {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.88);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  z-index: 1000;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-}
-.lightbox.open { display: flex; }
-.lightbox img {
-  max-width: 94vw;
-  max-height: 90vh;
-  border-radius: 12px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-}
-.lightbox-close {
-  position: absolute;
-  top: 20px;
-  right: 24px;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #fff;
-  font-size: 24px;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  transition: 0.15s;
-}
-.lightbox-close:hover {
-  background: rgba(255, 255, 255, 0.3);
-  transform: scale(1.08);
-}
-
-/* 页脚 */
-footer {
-  margin-top: 50px;
-  padding: 36px 0 54px;
-  border-top: 1px solid var(--line);
-  text-align: center;
-  color: #6d7a9b;
-  font-size: 13.5px;
-}
-footer .fl {
-  display: flex;
-  gap: 20px;
-  justify-content: center;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
-footer .fl a {
-  color: #8da2ce;
-}
-footer .fl a:hover {
-  color: #fff;
-}
-.footer-stats {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin: 0 0 18px;
-  font-size: 12.5px;
-  color: #7686ad;
-}
-.footer-stats svg {
-  width: 14px;
-  height: 14px;
-  color: #8da2ce;
-  flex: 0 0 auto;
-}
-.footer-stats strong {
-  color: #a8b9e2;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.footer-stats .stat-sep {
-  color: rgba(120, 150, 220, 0.42);
-}
-.footer-stats.is-loading {
-  opacity: 0.7;
-}
-
-/* 阅读进度条：视口顶部细条，随滚动填充 */
-.scroll-progress {
-  position: fixed;
-  top: 0;
-  left: 0;
-  height: 3px;
-  width: 0;
-  background: linear-gradient(90deg, var(--acc), var(--acc3));
-  box-shadow: 0 0 8px var(--acc-glow);
-  z-index: 1000;
-  transition: width 0.08s linear;
-  pointer-events: none;
-}
-
-/* 返回顶部按钮：右下角悬浮，滚动超过一屏后淡入 */
-.back-to-top {
-  position: fixed;
-  right: 22px;
-  bottom: 22px;
-  width: 42px;
-  height: 42px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  border: 1px solid var(--line-bright);
-  background: var(--card);
-  backdrop-filter: blur(8px);
-  color: #a8b9e2;
-  cursor: pointer;
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(8px);
-  transition: opacity 0.25s, transform 0.25s, visibility 0.25s,
-    background 0.2s, color 0.2s;
-  z-index: 900;
-}
-.back-to-top.show {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0);
-}
-.back-to-top:hover {
-  background: var(--card-hover);
-  color: #fff;
-}
-.back-to-top svg {
-  width: 18px;
-  height: 18px;
-}
-
-/* Star 计数徽章：与 footer-stats 同一行的统计样式 */
-.footer-stats .star-icon {
-  color: var(--warn);
-}
-
-@media (max-width: 768px) {
-  header { padding: 42px 0 28px; }
-  .badges { gap: 6px; }
-  .badge { font-size: 12px; padding: 4px 10px; }
-  .card { padding: 18px; }
-  .btns .btn { flex: 1 1 100%; }
-  .gallery-view { min-height: 240px; }
-  /* 移动端导航：不再隐藏，改为品牌行 + 横向可滚动链接行，保留全部入口 */
-  .nav-inner {
-    flex-direction: column;
-    align-items: stretch;
-    height: auto;
-    padding: 8px 0;
-    gap: 4px;
-  }
-  .nav-brand { padding: 0 24px; }
-  .nav-links {
-    display: flex;
-    gap: 4px;
-    overflow-x: auto;
-    padding: 2px 24px 6px;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-  .nav-links::-webkit-scrollbar { display: none; }
-  .nav-links a { white-space: nowrap; flex: none; padding: 6px 10px; border-radius: 8px; }
-}
-</style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CHzip · 分卷、乱码、中文密码，一次解干净</title>
+    <meta name="description" content="CHzip 是面向 fnOS 文件管理器右键场景的本地分卷解压工具，支持常见格式、分卷自动合并、免解压预览、选择性解压与密码管理。">
+    <link rel="canonical" href="https://chanhuan.dpdns.org/">
+    <meta name="theme-color" content="#050811">
+    <meta name="color-scheme" content="dark light">
+    <meta property="og:title" content="CHzip · 分卷、乱码、中文密码，一次解干净">
+    <meta property="og:description" content="CHzip 是面向 fnOS 文件管理器右键场景的本地分卷解压工具，支持常见格式、分卷自动合并、免解压预览、选择性解压与密码管理。">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://chanhuan.dpdns.org/">
+    <meta property="og:image" content="https://chanhuan.dpdns.org/images/v48-dark.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" href="ICON_256.PNG">
+    <script src="assets/theme.js"></script>
+    <link rel="preload" href="fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="assets/landing.css">
+    <script src="assets/site.js" defer></script>
 </head>
-<body>
+<body class="site-body">
+<a class="skip-link" href="#main">跳到主要内容</a>
 
-<!-- 内联 SVG 图标符号表：与主应用同方针（不用 emoji，跨平台字形不一致），16×16 currentColor -->
-<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
-  <symbol id="i-chip" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="6.2" y="6.2" width="3.6" height="3.6" rx="0.8" fill="currentColor"/><path d="M6 4V1.8M10 4V1.8M6 14.2V12M10 14.2V12M4 6H1.8M4 10H1.8M14.2 6H12M14.2 10H12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
-  <symbol id="i-github" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1a7 7 0 0 0-2.21 13.64c.35.06.48-.15.48-.34v-1.2c-1.95.42-2.36-.94-2.36-.94-.32-.81-.78-1.03-.78-1.03-.64-.43.05-.42.05-.42.7.05 1.08.72 1.08.72.63 1.08 1.65.77 2.05.59.06-.46.25-.77.45-.95-1.56-.18-3.2-.78-3.2-3.46 0-.77.27-1.4.72-1.89-.07-.18-.31-.9.07-1.86 0 0 .59-.19 1.92.72a6.7 6.7 0 0 1 3.5 0c1.33-.91 1.92-.72 1.92-.72.38.96.14 1.68.07 1.86.45.5.72 1.12.72 1.89 0 2.69-1.64 3.28-3.2 3.46.25.22.47.64.57 1.29v1.91c0 .19.13.4.58.34A7 7 0 0 0 8 1Z"/></symbol>
-  <symbol id="i-package" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M8 1.6 14 4.6v6.8l-6 3-6-3V4.6Z"/><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M2.2 4.7 8 7.6l5.8-2.9M8 7.6v6.6"/></symbol>
-  <symbol id="i-tree" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M5.5 4.5h9M5.5 11.5h9M2.5 4.5h.01M2.5 11.5h.01"/><circle cx="2.6" cy="4.5" r="1.1" fill="currentColor"/><circle cx="2.6" cy="11.5" r="1.1" fill="currentColor"/></symbol>
-  <symbol id="i-eye" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" d="M1.6 8C3.1 5.3 5.4 3.6 8 3.6S12.9 5.3 14.5 8C12.9 10.7 10.6 12.4 8 12.4S3.1 10.7 1.6 8Z"/><circle cx="8" cy="8" r="2" fill="currentColor"/></symbol>
-  <symbol id="i-globe" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.3"/><ellipse cx="8" cy="8" rx="2.9" ry="6.4" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.8 8h12.4M2.7 4.7h10.6M2.7 11.3h10.6" stroke="currentColor" stroke-width="1.3" fill="none"/></symbol>
-  <symbol id="i-key" viewBox="0 0 16 16"><circle cx="5" cy="11" r="3.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m7.4 8.6 5.8-5.8M11 5l2 2M13 3l1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" fill="none"/></symbol>
-  <symbol id="i-shield" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M8 1.5 13.5 3.6v4.2c0 3.4-2.3 5.7-5.5 6.7-3.2-1-5.5-3.3-5.5-6.7V3.6Z"/><path d="m5.6 8 1.7 1.7 3.1-3.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 16 16"><path fill="currentColor" d="M13.5 9.9A6 6 0 0 1 6.1 2.5 6 6 0 1 0 13.5 9.9Z"/></symbol>
-  <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="currentColor"/><path d="M8 1.2v1.8M8 13v1.8M14.8 8H13M3 8H1.2M12.9 3.1l-1.3 1.3M4.5 11.6l-1.3 1.3M12.9 12.9l-1.3-1.3M4.5 4.5 3.1 3.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
-  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5v2M8 12.5v2M14.5 8h-2M3.5 8h-2M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4M12.6 12.6l-1.4-1.4M4.8 4.8 3.4 3.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
-  <symbol id="i-clipboard" viewBox="0 0 16 16"><rect x="3" y="2.5" width="10" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="5.5" y="1" width="5" height="3" rx="1" fill="currentColor"/><path d="M5.5 7h5M5.5 9.5h5M5.5 12h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
-  <symbol id="i-activity" viewBox="0 0 16 16"><path d="M1.5 8h3l1.7-4.2 3.1 8.4 1.8-4.2h3.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-bulb" viewBox="0 0 16 16"><path d="M8 1.5a4.7 4.7 0 0 0-2.6 8.6c.5.4.9 1 .9 1.6h3.4c0-.6.4-1.2.9-1.6A4.7 4.7 0 0 0 8 1.5Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M6.4 13.6h3.2M7 15h2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
-  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2 14.5 13.5h-13Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.5v3.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="11.7" r="0.9" fill="currentColor"/></symbol>
-  <symbol id="i-rocket" viewBox="0 0 16 16"><path d="M9.5 2.5c2.4-.8 4-.4 4-.4s.4 1.6-.4 4c-.7 2.1-2.4 3.7-4.5 4.9L6.6 9.4C7.8 7.4 7.4 3.2 9.5 2.5Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><circle cx="10" cy="6" r="1" fill="currentColor"/><path d="M6.2 9.8 4 10.4l-.6 2.2 2.2-.6.6-2.2ZM4.5 12.5 2.8 14.2" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-zap" viewBox="0 0 16 16"><path d="M9 1.5 3.5 9H7l-1 5.5L11.5 7H8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
-  <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
-  <symbol id="i-wrench" viewBox="0 0 16 16"><path d="M13.8 4.2a4 4 0 0 1-5.2 5.2L4 14a1.6 1.6 0 0 1-2.1-2.1l4.6-4.6a4 4 0 0 1 5.2-5.2L9.4 4.5l2.2 2.2Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
-  <symbol id="i-stethoscope" viewBox="0 0 16 16"><path d="M4 2v4a3.5 3.5 0 0 0 7 0V2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M7.5 9.5v2a3 3 0 0 0 6 0v-1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="13.5" cy="8.5" r="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
-  <symbol id="i-note" viewBox="0 0 16 16"><path d="M3 2.5A1.5 1.5 0 0 1 4.5 1h7A1.5 1.5 0 0 1 13 2.5v11a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 13.5Z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 4.5h5M5.5 7h5M5.5 9.5h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
-  <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 1.6 10 5.7l4.5.5-3.3 3 .9 4.5L8 11.5l-4 2.1.9-4.5-3.3-3L6 5.7Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
-  <symbol id="i-arrow-up" viewBox="0 0 16 16"><path d="M8 13.5v-11M3.5 7 8 2.5 12.5 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-github" viewBox="0 0 16 16" fill="currentColor"><path d="M8 .8a7.2 7.2 0 0 0-2.28 14.03c.36.07.49-.15.49-.35v-1.24c-2 .43-2.43-.97-2.43-.97-.33-.83-.8-1.05-.8-1.05-.65-.45.05-.44.05-.44.72.05 1.1.74 1.1.74.64 1.1 1.68.78 2.09.6.07-.47.25-.78.46-.96-1.6-.18-3.28-.8-3.28-3.55 0-.78.28-1.43.74-1.93-.08-.18-.32-.92.07-1.9 0 0 .6-.2 1.96.74a6.82 6.82 0 0 1 3.58 0c1.36-.94 1.96-.74 1.96-.74.39.98.15 1.72.07 1.9.46.5.74 1.15.74 1.93 0 2.76-1.69 3.37-3.3 3.55.26.23.49.66.49 1.33v1.97c0 .2.13.42.5.35A7.2 7.2 0 0 0 8 .8Z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.2 4.2L19 7"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 14.2A8 8 0 0 1 9.8 4.5 8 8 0 1 0 19.5 14.2Z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.8 6v5.2c0 4.4 2.8 7.8 7.2 9.8 4.4-2 7.2-5.4 7.2-9.8V6L12 3Z"/><path d="m8.8 12.1 2.1 2.1 4.4-4.4"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.2A2 2 0 0 1 5.5 5h4l2 2.2h7a2 2 0 0 1 2 2v7.6a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7.2Z"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h16v12H4zM3 4.5h18v3H3zM9.5 11.5h5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12h6M9 16h6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.7" cy="10.7" r="6.2"/><path d="m15.3 15.3 4.2 4.2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8.5 10V7.6a3.5 3.5 0 0 1 7 0V10"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4M13.5 5l-3 14"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="m7 9 3 3-3 3M12.5 15H17"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5h6v6M19 5l-8 8M11 5H6a1.5 1.5 0 0 0-1.5 1.5v11A1.5 1.5 0 0 0 6 19h11a1.5 1.5 0 0 0 1.5-1.5V13"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 21 20H3L12 3.5Z"/><path d="M12 9v5M12 17.3v.2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13.3 2.8-8 10.5h6l-.6 7.9 8-11.1h-6l.6-7.3Z"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.5 9 4.7-9 4.7-9-4.7 9-4.7Z"/><path d="m3.5 12.3 8.5 4.5 8.5-4.5M3.5 16.3l8.5 4.5 8.5-4.5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.4-6.2 9.5-6.2 9.5 6.2 9.5 6.2-3.4 6.2-9.5 6.2S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.7"/></symbol>
+    <symbol id="i-package" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4.2v9.6L12 21l-8-4.2V7.2L12 3Z"/><path d="m4.2 7.2 7.8 4.2 7.8-4.2M12 11.4V21M8 5.1l8 4.2"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8c.8 5.3 3.9 8.4 9.2 9.2-5.3.8-8.4 3.9-9.2 9.2-.8-5.3-3.9-8.4-9.2-9.2 5.3-.8 8.4-3.9 9.2-9.2Z"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.1a4.5 4.5 0 0 0-5.9 5.9L3.6 17.2a1.8 1.8 0 0 0 2.5 2.5l5.2-5.2a4.5 4.5 0 0 0 5.9-5.9l-2.6 2.6-2.8-.7-.7-2.8 2.6-2.6Z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 8.5V4m0 4.5H15M4.5 15.5V20m0-4.5H9"/><path d="M6.4 8.7A7.3 7.3 0 0 1 19.5 8.5M17.6 15.3A7.3 7.3 0 0 1 4.5 15.5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 10.7v5M12 7.5v.2"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.8 12h16.4M12 3.5c2.1 2.3 3.2 5.1 3.2 8.5s-1.1 6.2-3.2 8.5c-2.1-2.3-3.2-5.1-3.2-8.5s1.1-6.2 3.2-8.5Z"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 8.5A8.5 8.5 0 1 1 4 14M4.2 8.5V4m0 4.5h4.6M12 7.8V12l2.9 1.8"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="8.2" cy="9.2" r="1.4"/><path d="m4.5 17 4.8-4.8 3.6 3.6 2.6-2.6 4 4"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8m-3 3 2.5 2.5M14 6l2 2"/></symbol>
 </svg>
 
-<!-- 阅读进度条：跟随滚动在视口顶部填充 -->
-<div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
-
-<nav>
-  <div class="wrap nav-inner">
-    <a href="#" class="nav-brand">
-      <img src="ICON_256.PNG" alt="CHzip Logo">
-      <span>CHzip</span>
-    </a>
-    <div class="nav-links">
-      <a href="#download">下载中心</a>
-      <a href="#showcase">界面实测</a>
-      <a href="#features">功能亮点</a>
-      <a href="#guide">安装步骤</a>
-      <a href="#specs">格式规格</a>
-      <a href="#changelog-sec">更新日志</a>
-      <a href="#faq">常见问题</a>
-      <a href="#download" class="nav-action">立即下载 <span data-ver>4.7</span></a>
+<header class="site-header" data-site-header>
+    <div class="nav-shell">
+        <a class="brand" href="index.html" aria-label="CHzip 首页">
+            <img src="ICON_256.PNG" alt="" width="38" height="38">
+            <span class="brand-copy">
+                <span class="brand-name">CHzip</span>
+                <span class="brand-tag">飞牛智能分卷解压</span>
+            </span>
+        </a>
+        <nav class="site-nav" aria-label="主要导航">
+            <a href="index.html" aria-current="page">首页</a>
+            <a href="install.html">安装指南</a>
+            <a href="formats.html">格式与规格</a>
+            <a href="changelog.html">更新记录</a>
+            <a href="faq.html">常见问题</a>
+        </nav>
+        <div class="nav-actions">
+            <a class="github-link" href="https://github.com/chanhuan1/CHzip" target="_blank" rel="noopener noreferrer" aria-label="在 GitHub 查看 CHzip 源码" title="GitHub 仓库">
+                <svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>
+                <span>GitHub</span>
+            </a>
+            <button class="theme-toggle" type="button" data-theme-toggle aria-label="切换到浅色主题" title="切换到浅色主题">
+                <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+                <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+            </button>
+            <a class="button button-primary button-sm nav-cta" href="index.html#download">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                <span>获取 CHzip</span>
+            </a>
+        </div>
     </div>
-  </div>
-</nav>
-
-<div class="wrap">
-
-  <header>
-    <div class="logo-badge">
-      <span class="dot"></span>
-      <span>fnOS Native Archive Suite</span>
-    </div>
-    <div>
-      <img src="ICON_256.PNG" alt="CHzip" class="hero-icon">
-    </div>
-    <h1>CHzip · 飞牛智能分卷解压</h1>
-    <p class="sub">
-      面向 <b>fnOS（飞牛私有云）文件管理器右键场景</b> 的专业解压与归档工具 —— 
-      文件头识别 · 智能分卷合并 · 文件免解压秒开 · 多编码防乱码 · 密码管理。
-    </p>
-    <div class="badges">
-      <span class="badge"><svg><use href="#i-rocket"/></svg> 当前版本 <b>v<span data-ver>4.7</span></b></span>
-      <span class="badge"><svg><use href="#i-chip"/></svg> 适配系统 <b>fnOS 0.8+ (Debian 12)</b></span>
-      <span class="badge"><svg><use href="#i-zap"/></svg> 双架构 <b>x86_64 · arm64</b></span>
-      <span class="badge"><svg><use href="#i-gear"/></svg> 解压核心 <b>7-Zip 26.02 (7zzs)</b></span>
-      <span class="badge"><svg><use href="#i-lock"/></svg> 安全合规 <b>路径越权拦截 · 密码用后即焚</b></span>
-      <span class="badge"><svg><use href="#i-package"/></svg> 零依赖 <b>Node.js ≥ 22 原生 CGI</b></span>
-    </div>
-  </header>
-
-  <!-- 下载中心 -->
-  <section id="download">
-    <div class="section-head">
-      <h2>下载中心</h2>
-      <p class="lead">按你的飞牛 NAS 硬件 CPU 架构选择对应安装包，下载即用。也可配合飞牛应用中心手动安装。</p>
-    </div>
-    <div class="note info">
-      <span class="ni"><svg><use href="#i-bulb"/></svg></span>
-      <div class="nt">
-        <b>不确定选哪个架构？</b>登录飞牛 fnOS 桌面 →「控制面板」→「系统信息」查看处理器：
-        Intel / AMD（Celeron、N100、i3/i5/i7 等）→ 选 <b>x86_64</b>；树莓派 4/5、RK3588、飞腾等 ARM 芯片 → 选 <b>arm64</b>。
-      </div>
-    </div>
-    <div class="grid">
-
-      <!-- x86_64 -->
-      <div class="card card-featured">
-        <div class="ico"><svg><use href="#i-chip"/></svg></div>
-        <h3>飞牛 fnOS x86_64 安装包</h3>
-        <div class="meta">CHzip_4.8_x86_64.fpk · 2.31 MB</div>
-        <p>适配 Intel 与 AMD 64 位处理器的 NAS 设备（如自建 x86 软路由、联想、极空间、绿联等 x86 机型）。</p>
-        <ul>
-          <li>内置预编译 <b>7zzs 64位独立静态内核</b></li>
-          <li>深度优化解压并发性能与 CPU 指令集加速</li>
-          <li>双击应用中心一键上传安装，自动注册右键</li>
-        </ul>
-        <div class="sha-box">
-          <span class="sha-text" title="b402817fa71da0eef296027ca731c12f11bf366d5a5cb1e776d34994118817cb">SHA256: b402817fa71...118817cb</span>
-          <button class="copy" data-copy="b402817fa71da0eef296027ca731c12f11bf366d5a5cb1e776d34994118817cb">复制</button>
-        </div>
-        <div class="btns">
-          <a class="btn primary" href="dist/CHzip_4.8_x86_64.fpk" download>下载 x86_64 安装包 (.fpk)</a>
-          <a class="btn secondary" href="https://github.com/chanhuan1/CHzip/releases/download/v4.8/CHzip_4.8_x86_64.fpk" target="_blank" rel="noopener">GitHub Release 直链</a>
-          <a class="btn secondary" href="#guide">查看安装指南</a>
-        </div>
-      </div>
-
-      <!-- arm64 -->
-      <div class="card">
-        <div class="ico"><svg><use href="#i-chip"/></svg></div>
-        <h3>飞牛 fnOS arm64 安装包</h3>
-        <div class="meta">CHzip_4.8_arm64.fpk · 2.15 MB</div>
-        <p>适配 ARM 64 位架构设备（如树莓派 4/5、RK3588 开发板、飞腾及各品牌 ARM 架构飞牛设备）。</p>
-        <ul>
-          <li>针对 <b>AArch64 架构</b> 剥离优化，低功耗高吞吐</li>
-          <li>不含 x86 内核，仅打包 arm64 专属 7zzs，包体更轻</li>
-          <li>完整保留分卷合并、免解压预览等全部功能</li>
-        </ul>
-        <div class="sha-box">
-          <span class="sha-text" title="a80491ef41104f55c79b385bd3a48adc91f8177ca95f493d39ce6527ecd6fe26">SHA256: a80491ef411...6fe26</span>
-          <button class="copy" data-copy="a80491ef41104f55c79b385bd3a48adc91f8177ca95f493d39ce6527ecd6fe26">复制</button>
-        </div>
-        <div class="btns">
-          <a class="btn primary" href="dist/CHzip_4.8_arm64.fpk" download>下载 arm64 安装包 (.fpk)</a>
-          <a class="btn secondary" href="https://github.com/chanhuan1/CHzip/releases/download/v4.8/CHzip_4.8_arm64.fpk" target="_blank" rel="noopener">GitHub Release 直链</a>
-          <a class="btn secondary" href="#guide">查看安装指南</a>
-        </div>
-      </div>
-
-      <!-- GitHub 开源与源码 -->
-      <div class="card">
-        <div class="ico"><svg><use href="#i-github"/></svg></div>
-        <h3>GitHub 开源仓库与源码</h3>
-        <div class="meta">GPL-3.0 · GitHub: chanhuan1/CHzip</div>
-        <p>项目全部源码开源，欢迎开发者审查、提交 PR 或 Issue。也可拉取源码自行打包定制。</p>
-        <ul>
-          <li>查看完整更新日志与 Release 归档</li>
-          <li>CGI 后端 + 纯原生 ES6 前端，零混淆零捆绑</li>
-          <li>包含数百项严格的单元测试与 CI 覆盖</li>
-          <li>觉得好用请给个 <b>Star</b>，让更多飞牛用户看到</li>
-        </ul>
-        <div class="btns" style="margin-top:auto;">
-          <a class="btn primary" href="https://github.com/chanhuan1/CHzip" target="_blank" rel="noopener">访问 GitHub 仓库</a>
-          <a class="btn secondary" href="https://github.com/chanhuan1/CHzip/releases" target="_blank" rel="noopener">历史版本 Releases</a>
-        </div>
-      </div>
-
-    </div>
-  </section>
-
-  <!-- 界面实测展示 -->
-  <section id="showcase">
-    <div class="section-head">
-      <h2>界面实测展示</h2>
-      <p class="lead">专为 fnOS 飞牛私有云量身定制的桌面交互体验，包含多任务实时工作流、文件预览与密码管理。</p>
-    </div>
-
-    <div class="gallery-card">
-      <div class="gallery-nav" id="galleryNav" role="tablist" aria-label="界面截图切换">
-        <button class="gallery-tab active" role="tab" aria-selected="true" aria-controls="galleryView" id="tab-dark" tabindex="0" data-img="images/1.webp" data-img-fallback="images/1.png" data-title="深色主题 —— 当前 v4.8 等高文件区与设置区、任务操作与分卷详情，信息层级更清晰"><svg><use href="#i-moon"/></svg> 深色主题</button>
-        <button class="gallery-tab" role="tab" aria-selected="false" aria-controls="galleryView" id="tab-light" tabindex="-1" data-img="images/2.webp" data-img-fallback="images/2.png" data-title="浅色主题 —— 清爽高对比界面，文件类型、选中状态和操作层级一目了然"><svg><use href="#i-sun"/></svg> 浅色主题</button>
-        <button class="gallery-tab" role="tab" aria-selected="false" aria-controls="galleryView" id="tab-workflow" tabindex="-1" data-img="images/5.webp" data-img-fallback="images/5.png" data-title="顶部实时工作流 —— 当前任务进度保留在主操作栏，顶部只展示其他后台任务，并用平滑细线呈现进度"><svg><use href="#i-activity"/></svg> 实时工作流</button>
-        <button class="gallery-tab" role="tab" aria-selected="false" aria-controls="galleryView" id="tab-settings" tabindex="-1" data-img="images/3.webp" data-img-fallback="images/3.png" data-title="本地密码管理器 —— 密码仅保存在当前浏览器，支持添加、编辑与删除"><svg><use href="#i-gear"/></svg> 密码与设置</button>
-        <button class="gallery-tab" role="tab" aria-selected="false" aria-controls="galleryView" id="tab-progress" tabindex="-1" data-img="images/4.webp" data-img-fallback="images/4.png" data-title="任务历史与解压结果 —— 成功、体检、失败状态清晰区分，输出位置与清理结果可回溯"><svg><use href="#i-clipboard"/></svg> 任务历史</button>
-      </div>
-
-      <div class="gallery-view" id="galleryView" role="tabpanel" aria-label="CHzip 界面截图预览">
-        <picture id="galleryPicture">
-          <source id="gallerySource" type="image/webp" srcset="images/1.webp">
-          <img id="activeGalleryImg" src="images/1.png" alt="CHzip 深色主题界面：文件树、任务操作和常用设置" width="1440" height="1000" tabindex="0" role="button" aria-label="放大查看截图">
-        </picture>
-        <div class="gallery-caption">
-          <span id="galleryCaptionText">深色主题 —— 当前 v4.8 等高文件区与设置区、任务操作与分卷详情，信息层级更清晰</span>
-          <span class="zoom-hint">点击放大高清图</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 核心亮点 -->
-  <section id="features">
-    <div class="section-head">
-      <h2>核心特性</h2>
-      <p class="lead">全方位解决 NAS 用户解压过程中的分卷、乱码、大文件和安全性痛点。</p>
-    </div>
-
-    <div class="feats">
-      <div class="feat">
-        <div class="ft"><span class="ft-icon"><svg><use href="#i-package"/></svg></span> 全格式覆盖与分卷自动合并</div>
-        <div class="fd">
-          支持 7Z、ZIP、RAR、TAR、GZ、BZ2、XZ、ZST、CAB、ISO、ARJ、LZH、XAR、CPIO、RPM、DEB、MSI、CHM 等；
-          先读取文件头识别 RAR、ZIP、7Z、WIM、RPM、CPIO、磁盘/文件系统镜像等真实格式，再自动识别 <code>.7z.001</code>、<code>.001</code>、<code>.z01</code>、<code>.part1.rar</code>、<code>.r00</code>
-          等全系列分卷序列，右键首卷自动合并，缺卷时即时告警。
-        </div>
-      </div>
-
-      <div class="feat">
-        <div class="ft"><span class="ft-icon"><svg><use href="#i-tree"/></svg></span> 免解压文件树与选择性解压</div>
-        <div class="fd">
-          打开几十 GB 的庞大压缩包无需全盘解压！秒级呈现包内完整目录树，支持关键字即时过滤与搜索计数。
-          文件列表同时展示修改时间、类型与大小，可仅勾选目标文件或单个子文件夹进行「选择性解压」。
-        </div>
-      </div>
-
-      <div class="feat">
-        <div class="ft"><span class="ft-icon"><svg><use href="#i-eye"/></svg></span> 包内文件秒开预览</div>
-        <div class="fd">
-          无需解压到磁盘，直接双击查看包内图片、文档或代码；内置图片缩略图瀑布流墙、
-          PDF 在线直读预览以及 20+ 语言语法高亮代码阅读器。
-        </div>
-      </div>
-
-      <div class="feat">
-        <div class="ft"><span class="ft-icon"><svg><use href="#i-globe"/></svg></span> 多代码页编码彻底告别乱码</div>
-        <div class="fd">
-          内置 UTF-8、GBK（Windows 常见）、Big5（繁体）、Shift-JIS（日文）、EUC-KR（韩文）编码无缝切换；
-          智能识别文件名编码，解决老旧 Windows 压缩包在 Linux/NAS 下文件名变问号的痛点。
-        </div>
-      </div>
-
-      <div class="feat">
-        <div class="ft"><span class="ft-icon"><svg><use href="#i-key"/></svg></span> 本地密码管理与用后即焚</div>
-        <div class="fd">
-          常用解压密码保存在浏览器本地，解压时一键填入；支持中文密码。固实包优先验证第一个加密成员，避免扫描包尾。
-          密码按稳定方式通过进程参数数组传递，旧式 ZIP 会自动增加 GBK 兼容回退；验证超时可重试或直接整包解压，由后台 Worker 继续校验。
-        </div>
-      </div>
-
-      <div class="feat">
-        <div class="ft"><span class="ft-icon"><svg><use href="#i-shield"/></svg></span> 安全防护与后台静默任务</div>
-        <div class="fd">
-          严密防范跨目录遍历（如恶意压缩包中的 <code>../../</code> 逃逸攻击）；
-          解压任务由独立后台 Worker 守护，浏览器关闭不中断；来源与输出目录互斥可避免并发覆盖，
-          主动取消或可恢复失败时会保留已解压文件并明确提示位置。
-        </div>
-      </div>
-
-      <div class="feat">
-        <div class="ft"><span class="ft-icon"><svg><use href="#i-stethoscope"/></svg></span> 完整性体检与坏文件归因</div>
-        <div class="fd">
-          一键对压缩包做流式 CRC 体检（<code>7z t</code>），不写盘即可确认数据完好；
-          校验失败时列出<b>疑似损坏的具体文件</b>清单，多分卷包损坏不再靠猜，重新下载有依据。
-        </div>
-      </div>
-
-      <div class="feat">
-        <div class="ft"><span class="ft-icon"><svg><use href="#i-note"/></svg></span> 压缩包注释查看与编辑</div>
-        <div class="fd">
-          直接查看 ZIP / 7Z 包内注释（打包者留言、解压说明等），支持在应用内编辑回写，
-          无需借助其它工具。
-        </div>
-      </div>
-
-      <div class="feat">
-        <div class="ft"><span class="ft-icon"><svg><use href="#i-clipboard"/></svg></span> 任务中心与智能收尾</div>
-        <div class="fd">
-          实时进度 + 预计剩余时间 + 最近 20 条历史记录；解压成功自动「拍平」同名外壳目录；
-          同名冲突 4 种策略（自动重命名使用新目录，覆盖 / 跳过 / 保留较新复用同名目录）；
-          权限异常可一键生成<b>脱敏诊断报告</b>。
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 安装与使用步骤 -->
-  <section id="guide">
-    <div class="section-head">
-      <h2>安装与使用步骤</h2>
-      <p class="lead">四步极速部署，从下载到右键解压只需 1 分钟。</p>
-    </div>
-
-    <div class="grid steps-grid">
-
-      <div class="card">
-        <h3>1. 安装离线包</h3>
-        <ol class="steps">
-          <li>
-            <div class="t">下载架构安装包</div>
-            <div class="d">在上方「下载中心」根据你的 NAS CPU 选择下载 <b>x86_64</b> 或 <b>arm64</b> 对应的 <code>.fpk</code> 文件。</div>
-          </li>
-          <li>
-            <div class="t">应用中心手动安装</div>
-            <div class="d">登录飞牛 fnOS 桌面，进入「应用中心」→ 点击右上角「手动安装」→ 选择刚下载的 <code>.fpk</code> 上传。</div>
-          </li>
-          <li>
-            <div class="t">安装完成</div>
-            <div class="d">系统会自动安装 Node.js 运行时环境依赖，并在桌面与启动台中生成「CHzip」应用图标。</div>
-          </li>
-        </ol>
-      </div>
-
-      <div class="card">
-        <h3>2. 授予读写权限（关键）</h3>
-        <ol class="steps">
-          <li>
-            <div class="t">进入应用设置</div>
-            <div class="d">打开飞牛「控制面板」或「应用中心」找到已安装的 CHzip，点击进入「应用设置」。</div>
-          </li>
-          <li>
-            <div class="t">勾选存储权限</div>
-            <div class="d">在存储权限列表里，为 CHzip 勾选需要读取压缩包和解压输出的<b>共享文件夹「读写」权限</b>。</div>
-          </li>
-          <li>
-            <div class="t">单文件夹临时授权</div>
-            <div class="d">若某个文件夹提示无权访问，也可在飞牛「文件管理器」中右键该文件夹 →「属性」→「权限」中新增应用权限。</div>
-          </li>
-        </ol>
-      </div>
-
-      <div class="card">
-        <h3>3. 文件管理器右键使用</h3>
-        <ol class="steps">
-          <li>
-            <div class="t">右键选中压缩包</div>
-            <div class="d">在飞牛「文件管理器」中，右键任意一卷压缩包。数字分卷 <code>.001–.999</code> 均可选择 CHzip 打开，应用会自动回溯首卷。</div>
-          </li>
-          <li>
-            <div class="t">使用 CHzip 打开</div>
-            <div class="d">在右键菜单中点击「使用 CHzip 打开」，即可调出交互式操作界面。</div>
-          </li>
-          <li>
-            <div class="t">快速预览或解压</div>
-            <div class="d">选择目标输出路径，按需勾选指定文件或直接点「开始解压」，即可在后台享受极速解压。</div>
-          </li>
-        </ol>
-      </div>
-
-    </div>
-
-    <!-- 运维与命令行小贴士 -->
-    <div style="margin-top:20px;">
-      <div class="card">
-        <h3 style="margin-bottom:12px;"><svg style="width:18px;height:18px;vertical-align:-3px;"><use href="#i-wrench"/></svg> 高级排查与运维命令</h3>
-        <p>若需要通过 SSH 终端排查应用运行状态或执行打包，可使用以下常用命令：</p>
-
-        <div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));">
-          <div>
-            <div style="font-size:13px;font-weight:600;margin-bottom:4px;color:#c9d8ff;">查看后台解压 Worker 进程</div>
-            <div class="codeblock cmd">
-              <div class="cbhead"><span class="cblang">bash</span><button class="copy" type="button" data-copy="ps aux | grep 'api.js --worker' | grep -v grep">复制</button></div>
-              <pre><code>ps aux | grep 'api.js --worker' | grep -v grep</code></pre>
+</header><main class="page-main" id="main">
+    <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-aurora" aria-hidden="true"><span></span></div>
+        <div class="container">
+            <div class="release-pill" data-reveal>
+                <span class="release-new">NEW</span>
+                <strong data-version-label>v4.8</strong>
+                <span class="release-copy">补齐常用分卷右键入口，回溯首卷并扫描整组</span>
+                <a href="changelog.html">查看更新</a>
             </div>
-          </div>
-
-          <div>
-            <div style="font-size:13px;font-weight:600;margin-bottom:4px;color:#c9d8ff;">查看应用诊断日志</div>
-            <div class="codeblock cmd">
-              <div class="cbhead"><span class="cblang">bash</span><button class="copy" type="button" data-copy="tail -100 /var/apps/CHzip/data/logs/chzip.log 2>/dev/null">复制</button></div>
-              <pre><code>tail -100 /var/apps/CHzip/data/logs/chzip.log 2>/dev/null</code></pre>
+            <div class="hero-brand" data-reveal style="--reveal-delay:60ms">
+                <span class="hero-icon"><img src="ICON_256.PNG" alt="" width="62" height="62"></span>
+                <span class="hero-wordmark">
+                    <strong>CHzip</strong>
+                    <span>飞牛智能分卷解压</span>
+                </span>
             </div>
-          </div>
+            <h1 id="hero-title" data-reveal style="--reveal-delay:100ms">
+                <span class="hero-line">分卷、乱码、中文密码</span>
+                <span class="hero-line gradient-text">一次解干净</span>
+            </h1>
+            <p class="hero-copy" data-reveal style="--reveal-delay:150ms">面向 <strong>fnOS 文件管理器右键场景</strong>的本地解压套件。选卷、预览、挑文件、解压，都在一个界面里完成，不必先学一串命令。</p>
+            <div class="hero-actions" data-reveal style="--reveal-delay:200ms">
+                <a class="button button-primary button-lg" href="#download">
+                    <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                    <span>获取 CHzip</span>
+                </a>
+                <a class="button button-secondary button-lg" href="install.html">
+                    <span>查看安装步骤</span>
+                    <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+                </a>
+            </div>
+            <div class="hero-meta" data-reveal style="--reveal-delay:230ms" aria-label="产品要点">
+                <span>当前版本 <b data-version-label>v4.8</b></span>
+                <span>fnOS x86_64 · arm64</span>
+                <span>内置 7-Zip 内核</span>
+                <span>本地处理 · GPL-3.0 开源</span>
+            </div>
         </div>
-      </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 格式与分卷对照表 -->
-  <section id="specs">
-    <div class="section-head">
-      <h2>格式支持与规格对照表</h2>
-      <p class="lead">基于工业级 7-Zip 内核定制剥离，覆盖全生态主流文件压缩协议。</p>
-    </div>
-
-    <div class="tblwrap">
-      <table>
-        <thead>
-          <tr>
-            <th>压缩格式</th>
-            <th>扩展名示例</th>
-            <th>分卷自动识别与合并</th>
-            <th>免解压文件树浏览</th>
-            <th>包内媒体直读预览</th>
-            <th>多代码页防乱码</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>7-Zip 归档</td>
-            <td class="mono">.7z</td>
-            <td><span class="tag-ok">原生完美合并 (.7z.001)</span></td>
-            <td><span class="tag-ok">支持</span></td>
-            <td><span class="tag-ok">图片 / 代码 / PDF</span></td>
-            <td><span class="tag-ok">支持</span></td>
-          </tr>
-          <tr>
-            <td>ZIP 压缩格式</td>
-            <td class="mono">.zip, .zip.001, .z01</td>
-            <td><span class="tag-ok">新旧分卷全兼容</span></td>
-            <td><span class="tag-ok">支持</span></td>
-            <td><span class="tag-ok">图片 / 代码 / PDF</span></td>
-            <td><span class="tag-ok">GBK / UTF-8 / Big5</span></td>
-          </tr>
-          <tr>
-            <td>RAR 归档格式</td>
-            <td class="mono">.rar, .part1.rar, .r00</td>
-            <td><span class="tag-ok">RAR4 / RAR5 自动识别</span></td>
-            <td><span class="tag-ok">支持</span></td>
-            <td><span class="tag-ok">图片 / 代码 / PDF</span></td>
-            <td><span class="tag-ok">支持</span></td>
-          </tr>
-          <tr>
-            <td>UNIX 打包压缩</td>
-            <td class="mono">.tar, .tar.gz, .tar.xz, .tar.zst</td>
-            <td><span class="tag-blue">单文件/流式自动识别</span></td>
-            <td><span class="tag-ok">支持</span></td>
-            <td><span class="tag-ok">支持代码语法高亮</span></td>
-            <td><span class="tag-ok">UTF-8 优先</span></td>
-          </tr>
-          <tr>
-            <td>光盘镜像 / 固件</td>
-            <td class="mono">.iso, .img, .wim, .dmg</td>
-            <td><span class="tag-blue">单卷直接挂载直读</span></td>
-            <td><span class="tag-ok">支持</span></td>
-            <td><span class="tag-ok">支持文件浏览</span></td>
-            <td><span class="tag-ok">支持</span></td>
-          </tr>
-          <tr>
-            <td>漫画 / 电子书</td>
-            <td class="mono">.cbz, .cbr, .epub</td>
-            <td><span class="tag-blue">标准归档包兼容</span></td>
-            <td><span class="tag-ok">支持</span></td>
-            <td><span class="tag-ok">缩略图瀑布流</span></td>
-            <td><span class="tag-ok">支持</span></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <!-- 更新日志 -->
-  <section id="changelog-sec">
-    <div class="section-head">
-      <h2>版本更新记录</h2>
-      <p class="lead">持续迭代，聆听 NAS 用户与社区的声音。</p>
-    </div>
-    <div class="changelog" id="changelog">
-      <div class="changelog-loading">正在载入版本更新记录 ...</div>
-    </div>
-  </section>
-
-  <!-- 权限提示 -->
-  <section>
-    <div class="note">
-      <span class="ni"><svg><use href="#i-warn"/></svg></span>
-      <div class="nt">
-        <b>初次使用权限避坑说明：</b>飞牛系统具有严格的应用隔离沙盒机制。
-        如果右键打开压缩包时提示“权限不足”或“无法找到文件”，请务必前往飞牛「应用设置」为 CHzip 分配相应共享文件夹的<b>读写权限</b>。
-      </div>
-    </div>
-  </section>
-
-  <!-- 常见问题 -->
-  <section id="faq">
-    <div class="section-head">
-      <h2>常见问题解答 (FAQ)</h2>
-      <p class="lead">关于安装、分卷识别与权限的常见疑问解答。</p>
-    </div>
-
-    <div class="faq-list">
-      <div class="faq-item open">
-        <button type="button" class="faq-q" id="faq-q-1" aria-expanded="true" aria-controls="faq-a-1"><span>解压分卷压缩包时需要选择哪个文件？</span><span class="arrow" aria-hidden="true">▾</span></button>
-        <div class="faq-a" id="faq-a-1">
-          数字分卷的任意一卷（例如 <code>xxx.7z.001</code>、<code>xxx.7z.002</code> 或 <code>xxx.003</code>）都可以右键选择 CHzip 打开，不必特意寻找 <code>.001</code>。
-          RAR 分卷同样支持从 <code>xxx.partN.rar</code> 或 <code>xxx.rNN</code> 打开，ZIP 传统分卷支持 <code>xxx.zNN</code>。CHzip 会自动回溯首卷、扫描同目录中的整组分卷并无缝拼接解压；缺卷时会给出清晰提示。
+    <section class="manifesto" aria-labelledby="manifesto-title">
+        <div class="container manifesto-grid">
+            <div data-reveal>
+                <div class="manifesto-kicker">解压这件事，本不该这么累</div>
+                <h2 id="manifesto-title">NAS 里最烦的，<br>从来不是<em>压缩包本身</em>。</h2>
+                <p class="manifesto-copy">你只想把文件放出来，却要先找首卷、猜编码、处理同名覆盖，再祈祷后台别报错。CHzip 做的不是多一个按钮，而是把这些容易出错的环节收进<strong>同一条右键工作流</strong>。</p>
+                <div class="manifesto-signature">分卷、乱码、密码、冲突，都在本地处理</div>
+            </div>
+            <div class="manifesto-pains" data-reveal style="--reveal-delay:100ms" aria-label="常见解压痛点">
+                <div class="pain-row"><span class="pain-mark" aria-hidden="true">×</span><span class="pain-text"><strong>分卷文件一多</strong><span>就不知道该点哪一个</span></span></div>
+                <div class="pain-row"><span class="pain-mark" aria-hidden="true">×</span><span class="pain-text"><strong>缺了一卷</strong><span>却要等到最后才发现</span></span></div>
+                <div class="pain-row"><span class="pain-mark" aria-hidden="true">×</span><span class="pain-text"><strong>中文密码</strong><span>明明输对了，结尾仍只回一句失败</span></span></div>
+                <div class="pain-row"><span class="pain-mark" aria-hidden="true">×</span><span class="pain-text"><strong>老 Windows 压缩包</strong><span>一打开，文件名全是问号</span></span></div>
+                <div class="pain-row"><span class="pain-mark" aria-hidden="true">×</span><span class="pain-text"><strong>同名文件冲突</strong><span>每次覆盖还是跳过，都得赌一次</span></span></div>
+                <div class="manifesto-result">
+                    <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+                    <span>CHzip 回溯首卷、识别编码、明确提示缺卷与冲突，再把控制权交还给你。</span>
+                </div>
+            </div>
         </div>
-      </div>
+    </section>
+    <section class="section demo-section" id="demo-showcase" aria-labelledby="demo-title">
+        <div class="container">
+            <div class="section-head" data-reveal>
+                <div class="section-kicker">招牌交互演示</div>
+                <h2 class="section-title" id="demo-title">四个现场，一次看清</h2>
+                <p class="section-subtitle">不用先读说明书。点一下标签，看看 CHzip 怎么处理分卷、中文密码、选择性解压和自动拍平。</p>
+            </div>
+            <div class="demo-shell" data-reveal style="--reveal-delay:70ms">
+                <div class="demo-shell-head">
+                    <div class="demo-shell-title">
+                        <span class="demo-shell-icon"><svg class="icon" aria-hidden="true"><use href="#i-archive"></use></svg></span>
+                        <span>解压现场 · 界面行为演示</span>
+                    </div>
+                    <span class="demo-live-badge">不触发真实解压</span>
+                </div>
+                <div class="demo-tablist" role="tablist" aria-label="选择演示场景">
+                    <button class="demo-tab" type="button" role="tab" id="demo-tab-split" aria-controls="demo-panel-split" aria-selected="true" tabindex="0" data-demo-tab="split">
+                        <svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg><span>分卷合并</span>
+                    </button>
+                    <button class="demo-tab" type="button" role="tab" id="demo-tab-password" aria-controls="demo-panel-password" aria-selected="false" tabindex="-1" data-demo-tab="password">
+                        <svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg><span>中文密码</span>
+                    </button>
+                    <button class="demo-tab" type="button" role="tab" id="demo-tab-select" aria-controls="demo-panel-select" aria-selected="false" tabindex="-1" data-demo-tab="select">
+                        <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>选择性解压</span>
+                    </button>
+                    <button class="demo-tab" type="button" role="tab" id="demo-tab-flatten" aria-controls="demo-panel-flatten" aria-selected="false" tabindex="-1" data-demo-tab="flatten">
+                        <svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg><span>自动拍平</span>
+                    </button>
+                </div>
+                <div class="demo-stage">
+                    <div class="demo-panel" id="demo-panel-split" role="tabpanel" aria-labelledby="demo-tab-split" data-demo-panel="split">
+                        <div class="demo-window">
+                            <div class="demo-window-bar">
+                                <span class="demo-window-icon"><svg class="icon" aria-hidden="true"><use href="#i-archive"></use></svg></span>
+                                <span class="demo-window-name"><strong>旅行相册.zip.001</strong><span>自动回溯首卷 · 扫描同组文件</span></span>
+                                <span class="demo-window-tag">整组就绪</span>
+                            </div>
+                            <div class="demo-window-body">
+                                <div class="demo-toolbar">
+                                    <div class="demo-search"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg><span>搜索包内文件</span></div>
+                                    <span class="demo-toolbar-count">3 个分卷</span>
+                                </div>
+                                <div class="demo-parts">
+                                    <span class="demo-part-merge" aria-hidden="true"></span>
+                                    <div class="demo-part"><span class="demo-part-name"><span class="demo-part-badge" aria-hidden="true"></span><span>旅行相册.zip.001</span></span><span class="demo-part-size">1.2 GB</span></div>
+                                    <div class="demo-part"><span class="demo-part-name"><span class="demo-part-badge" aria-hidden="true"></span><span>旅行相册.zip.002</span></span><span class="demo-part-size">1.2 GB</span></div>
+                                    <div class="demo-part"><span class="demo-part-name"><span class="demo-part-badge" aria-hidden="true"></span><span>旅行相册.zip.003</span></span><span class="demo-part-size">640 MB</span></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="demo-insight">
+                            <span class="demo-insight-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span>
+                            <h3>从任意常用分卷进入，都回到首卷</h3>
+                            <p>从 .002、.003、.z01 或 .r00 打开时，先定位首卷，再检查同目录中的整组分卷。缺卷会立即提醒，不必等到解压一半才发现。</p>
+                            <ul class="demo-insight-list">
+                                <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>自动回溯首卷并扫描整组</span></li>
+                                <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>.001–.010、.z01、.r00 与 .part1.rar 均有右键入口</span></li>
+                                <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>缺首卷、缺中间卷都会明确点名</span></li>
+                            </ul>
+                            <div class="demo-meter">
+                                <div class="demo-meter-head"><span>分卷识别</span><strong>3 / 3 已就绪</strong></div>
+                                <div class="demo-progress"><span class="demo-progress-fill" style="--progress:100%"></span></div>
+                            </div>
+                        </div>
+                    </div>
 
-      <div class="faq-item">
-        <button type="button" class="faq-q" id="faq-q-2" aria-expanded="false" aria-controls="faq-a-2"><span>提示“无法读取文件”或解压时报权限错误怎么办？</span><span class="arrow" aria-hidden="true">▾</span></button>
-        <div class="faq-a" id="faq-a-2">
-          飞牛 fnOS 采用了严密的权限白名单保护。在飞牛桌面的「控制面板」或「应用中心」→「已安装应用」找到「CHzip」，点击「应用权限」并勾选你保存压缩包和解压输出目录的共享文件夹读写权限即可。
-        </div>
-      </div>
+                    <div class="demo-panel" id="demo-panel-password" role="tabpanel" aria-labelledby="demo-tab-password" data-demo-panel="password" hidden>
+                        <div class="demo-window">
+                            <div class="demo-window-bar">
+                                <span class="demo-window-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg></span>
+                                <span class="demo-window-name"><strong>客户资料.zip</strong><span>加密压缩包 · 中文密码</span></span>
+                                <span class="demo-window-tag">验证通过</span>
+                            </div>
+                            <div class="demo-window-body">
+                                <div class="secret-field">
+                                    <svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg>
+                                    <span class="secret-dots" aria-label="已隐藏的密码">••••••••</span>
+                                    <span class="secret-pass">已通过</span>
+                                </div>
+                                <div class="demo-code-pages" aria-label="多代码页切换">
+                                    <span class="is-active">GBK 回退</span><span>UTF-8</span><span>Big5</span><span>Shift-JIS</span><span>EUC-KR</span>
+                                </div>
+                                <div class="demo-tree">
+                                    <div class="demo-tree-row is-selected"><span class="demo-check is-checked" aria-hidden="true">✓</span><span class="demo-file-icon is-text"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg></span><span class="demo-tree-name">项目清单.txt</span><span class="demo-tree-meta">12 KB</span></div>
+                                    <div class="demo-tree-row is-selected"><span class="demo-check is-checked" aria-hidden="true">✓</span><span class="demo-file-icon is-folder"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></span><span class="demo-tree-name">合同扫描.pdf</span><span class="demo-tree-meta">8.4 MB</span></div>
+                                    <div class="demo-unlock"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>密码验证成功，可以勾选文件或直接开始解压</span></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="demo-insight">
+                            <span class="demo-insight-icon"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg></span>
+                            <h3>中文密码，也能一次输对</h3>
+                            <p>密码按 v4.0 稳定方式通过进程参数数组传递，不拼接命令。旧式 ZIP 遇到中文密码时，会自动增加 GBK 兼容回退。</p>
+                            <ul class="demo-insight-list">
+                                <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>临时密码文件多次随机覆写后再删除</span></li>
+                                <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>浏览器密码库在 WebCrypto 不可用时拒绝保存明文</span></li>
+                                <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>验证通过后再展示包内文件</span></li>
+                            </ul>
+                            <div class="demo-meter">
+                                <div class="demo-meter-head"><span>密码校验</span><strong>已通过</strong></div>
+                                <div class="demo-progress"><span class="demo-progress-fill" style="--progress:100%"></span></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="demo-panel" id="demo-panel-select" role="tabpanel" aria-labelledby="demo-tab-select" data-demo-panel="select" hidden>
+                        <div class="demo-window">
+                            <div class="demo-window-bar">
+                                <span class="demo-window-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></span>
+                                <span class="demo-window-name"><strong>项目交付包.7z</strong><span>先预览文件树，再决定解压什么</span></span>
+                                <span class="demo-window-tag">已选 2 项</span>
+                            </div>
+                            <div class="demo-window-body">
+                                <div class="demo-toolbar">
+                                    <div class="demo-search"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg><span>按名称搜索文件</span></div>
+                                    <span class="demo-toolbar-count">2 / 4 已选</span>
+                                </div>
+                                <div class="demo-tree">
+                                    <div class="demo-tree-row is-selected"><span class="demo-check is-checked" aria-hidden="true">✓</span><span class="demo-file-icon is-folder"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></span><span class="demo-tree-name">设计稿</span><span class="demo-tree-meta">文件夹</span></div>
+                                    <div class="demo-tree-row is-selected"><span class="demo-check is-checked" aria-hidden="true">✓</span><span class="demo-file-icon is-image"><svg class="icon" aria-hidden="true"><use href="#i-image"></use></svg></span><span class="demo-tree-name">首页-v3.png</span><span class="demo-tree-meta">2.4 MB</span></div>
+                                    <div class="demo-tree-row is-muted"><span class="demo-check" aria-hidden="true"></span><span class="demo-file-icon is-folder"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></span><span class="demo-tree-name">旧版本</span><span class="demo-tree-meta">未选择</span></div>
+                                    <div class="demo-tree-row is-selected"><span class="demo-check is-checked" aria-hidden="true">✓</span><span class="demo-file-icon is-text"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg></span><span class="demo-tree-name">交付说明.pdf</span><span class="demo-tree-meta">1.8 MB</span></div>
+                                </div>
+                                <div class="demo-selection-bar">
+                                    <span>只写入已勾选内容，其余保持跳过</span>
+                                    <span class="demo-mini-button">开始解压所选</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="demo-insight">
+                            <span class="demo-insight-icon"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></span>
+                            <h3>只解压现在需要的</h3>
+                            <p>文件树先展示整包内容，支持搜索、过滤与勾选。体积再大的压缩包，也不必为了几个文件全部落盘。</p>
+                            <ul class="demo-insight-list">
+                                <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>按名称搜索，并显示匹配与选择计数</span></li>
+                                <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>可勾选单个文件或整段子目录</span></li>
+                                <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>解压过程中实时高亮当前文件</span></li>
+                            </ul>
+                            <div class="demo-meter">
+                                <div class="demo-meter-head"><span>解压范围</span><strong>2 / 4 项</strong></div>
+                                <div class="demo-progress"><span class="demo-progress-fill" style="--progress:50%"></span></div>
+                            </div>
+                        </div>
+                    </div>
 
-      <div class="faq-item">
-        <button type="button" class="faq-q" id="faq-q-3" aria-expanded="false" aria-controls="faq-a-3"><span>遇到老 Windows 压缩包解压后文件名乱码怎么处理？</span><span class="arrow" aria-hidden="true">▾</span></button>
-        <div class="faq-a" id="faq-a-3">
-          在 CHzip 解压界面中找到「代码页」下拉框，将默认的「UTF-8 / 自动」切换为「简体中文 GBK」（常见于早期 Windows 简中环境）或「繁体中文 Big5」，文件树中的文件名将实时转为正确中文，解压后也不会再出现乱码。界面检测到疑似乱码文件名时还会自动弹出切换建议横幅，一键即可换码页。
+                    <div class="demo-panel" id="demo-panel-flatten" role="tabpanel" aria-labelledby="demo-tab-flatten" data-demo-panel="flatten" hidden>
+                        <div class="demo-window">
+                            <div class="demo-window-bar">
+                                <span class="demo-window-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span>
+                                <span class="demo-window-name"><strong>旅行相册.zip</strong><span>输出到 /vol1/家庭相册</span></span>
+                                <span class="demo-window-tag">自动拍平开启</span>
+                            </div>
+                            <div class="demo-window-body">
+                                <div class="demo-path-card">
+                                    <small>未拍平前</small>
+                                    <code>/vol1/家庭相册/旅行相册/旅行相册/照片.jpg</code>
+                                </div>
+                                <div class="demo-path-arrow"><svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg><span>移除与压缩包同名的单层外壳</span></div>
+                                <div class="demo-path-card is-target">
+                                    <small>自动拍平后</small>
+                                    <code>/vol1/家庭相册/旅行相册/照片.jpg</code>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="demo-insight">
+                            <span class="demo-insight-icon"><svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg></span>
+                            <h3>少一层同名目录，文件直接好找</h3>
+                            <p>高级选项默认开启自动拍平：当输出目录只包含一个与压缩包同名的文件夹时，自动去掉这层重复外壳。关闭开关即可保留原始结构。</p>
+                            <ul class="demo-insight-list">
+                                <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>只移除与压缩包同名的单层外壳</span></li>
+                                <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>不递归改变内部目录结构</span></li>
+                                <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>可在高级选项里随时关闭</span></li>
+                            </ul>
+                            <div class="demo-meter">
+                                <div class="demo-meter-head"><span>目录深度</span><strong>减少 1 层</strong></div>
+                                <div class="demo-progress"><span class="demo-progress-fill" style="--progress:72%"></span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <p class="demo-footnote" data-reveal>
+                <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+                <span>以上为依据真实交互逻辑制作的界面演示，不会调用 7-Zip 或改动任何文件。</span>
+            </p>
         </div>
-      </div>
+    </section>
+    <section class="section capabilities" id="features" aria-labelledby="features-title">
+        <div class="container">
+            <div class="section-head" data-reveal>
+                <div class="section-kicker">核心能力</div>
+                <h2 class="section-title" id="features-title">从识别到落盘，少一点手动干预</h2>
+                <p class="section-subtitle">把格式判断、分卷拼接、编码切换和安全边界放进应用里，而不是留给每次操作的人。</p>
+            </div>
+            <div class="cap-grid">
+                <article class="cap-card cap-formats" data-reveal>
+                    <div class="cap-card-head">
+                        <span class="cap-icon"><svg class="icon" aria-hidden="true"><use href="#i-archive"></use></svg></span>
+                        <span class="cap-tag">分卷与格式</span>
+                    </div>
+                    <h3>先看真实文件头，再把整组卷拼起来</h3>
+                    <p>后缀和实际内容不一致时，不改源文件，按真实容器打开并提示差异。常用分卷从任意一卷进入，自动定位首卷并检查整组。</p>
+                    <div class="format-cloud" aria-label="支持格式示例">
+                        <span class="format-chip is-primary">7Z</span>
+                        <span class="format-chip is-primary">ZIP</span>
+                        <span class="format-chip is-primary">RAR</span>
+                        <span class="format-chip">TAR</span>
+                        <span class="format-chip">GZ</span>
+                        <span class="format-chip">BZ2</span>
+                        <span class="format-chip">XZ</span>
+                        <span class="format-chip">ZST</span>
+                        <span class="format-chip">ISO</span>
+                        <span class="format-chip">WIM</span>
+                        <span class="format-chip">DMG</span>
+                        <span class="format-chip">XAR</span>
+                        <span class="format-chip">CPIO</span>
+                        <span class="format-chip">RPM</span>
+                        <span class="format-chip">DEB</span>
+                        <span class="format-chip">MSI</span>
+                        <span class="format-chip">CHM</span>
+                        <span class="format-chip is-warm">CBZ</span>
+                        <span class="format-chip is-warm">CBR</span>
+                        <span class="format-chip is-warm">EPUB</span>
+                    </div>
+                    <div class="volume-rail" aria-label="分卷合并示意">
+                        <div class="volume-block"><strong>.001</strong><span>自动回溯首卷</span></div>
+                        <span class="volume-join" aria-hidden="true"></span>
+                        <div class="volume-block"><strong>.002</strong><span>整组扫描</span></div>
+                        <span class="volume-join" aria-hidden="true"></span>
+                        <div class="volume-block"><strong>.003</strong><span>合并解压</span></div>
+                    </div>
+                    <div class="cap-card-foot">
+                        <span class="cap-note">tar.gz / tar.bz2 / tar.xz / tar.zst 等单文件压缩流自动识别。</span>
+                        <a class="text-link" href="formats.html">完整格式与分卷规则 <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+                    </div>
+                </article>
 
-      <div class="faq-item">
-        <button type="button" class="faq-q" id="faq-q-4" aria-expanded="false" aria-controls="faq-a-4"><span>解压带密码的压缩包安全吗？密码会不会泄露？</span><span class="arrow" aria-hidden="true">▾</span></button>
-        <div class="faq-a" id="faq-a-4">
-          CHzip 运行在你的私有 NAS 本地，无云端上报。密码按 v4.0 稳定方式通过进程参数数组交给 7-Zip；
-          旧式 ZIP 会自动增加 GBK 兼容回退。临时密码文件用完后会执行多次随机覆写并删除。
-          浏览器本地密码库依赖当前浏览器的 WebCrypto 能力，无法使用时会拒绝保存，而不是降级为明文。
-        </div>
-      </div>
+                <article class="cap-card cap-security" data-reveal style="--reveal-delay:70ms">
+                    <div class="cap-card-head">
+                        <span class="cap-icon warm"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></span>
+                        <span class="cap-tag">安全与权限</span>
+                    </div>
+                    <h3>密码不留痕，路径有边界</h3>
+                    <p>密码、路径与源文件完整性分别有明确处理规则，不把安全问题交给模糊提醒。</p>
+                    <div class="security-orbit" aria-hidden="true">
+                        <span class="security-shield"><svg class="icon"><use href="#i-shield"></use></svg></span>
+                        <span class="security-orbit-badge">本地处理 · 不联网</span>
+                    </div>
+                    <ul class="check-list">
+                        <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>临时密码文件多次随机覆写后再删除</span></li>
+                        <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>旧式 ZIP 中文密码自动增加 GBK 回退</span></li>
+                        <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>目录遍历、绝对路径与危险路径拦截</span></li>
+                        <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>任务前后校验源文件指纹，诊断日志脱敏</span></li>
+                    </ul>
+                </article>
 
-      <div class="faq-item">
-        <button type="button" class="faq-q" id="faq-q-5" aria-expanded="false" aria-controls="faq-a-5"><span>解压大文件时关闭浏览器窗口会中断吗？</span><span class="arrow" aria-hidden="true">▾</span></button>
-        <div class="faq-a" id="faq-a-5">
-          不会。CHzip 采用独立的后台守护进程（Detached Worker）。一旦触发解压，即便你关闭电脑或浏览器标签页，NAS 后台仍会继续执行解压，再次打开页面即可续看当前进度或查看完成结果。
+                <article class="cap-card cap-flow" data-reveal>
+                    <div class="cap-flow-copy">
+                        <div class="cap-card-head">
+                            <span class="cap-icon"><svg class="icon" aria-hidden="true"><use href="#i-zap"></use></svg></span>
+                            <span class="cap-tag">任务与体验</span>
+                        </div>
+                        <h3>关掉浏览器，解压照样继续</h3>
+                        <p>独立后台 Worker 在 NAS 上继续执行任务。主任务与后台队列分开显示，进度、当前文件、速度与剩余时间都能看见。</p>
+                        <ul class="check-list">
+                            <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>多任务并发与排队，重复打开页面可续看</span></li>
+                            <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>取消或失败时保留已解压文件并提示位置</span></li>
+                            <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>图片缩略图墙、PDF 直读与代码高亮预览</span></li>
+                        </ul>
+                    </div>
+                    <div class="workflow-panels" aria-label="任务与体验要点">
+                        <div class="workflow-tile">
+                            <div class="workflow-tile-top">
+                                <span class="workflow-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-history"></use></svg></span>
+                                <small>LIVE</small>
+                            </div>
+                            <h4>进度 / 速度 / ETA</h4>
+                            <p>当前文件、百分比与剩余时间持续更新；其他后台任务单独显示在顶部任务流。</p>
+                            <div class="workflow-bar" style="--width:72%"><span></span></div>
+                        </div>
+                        <div class="workflow-tile">
+                            <div class="workflow-tile-top">
+                                <span class="workflow-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg></span>
+                                <small>PREVIEW</small>
+                            </div>
+                            <h4>图片 · PDF · 代码</h4>
+                            <p>不解压到磁盘也能查看包内文件；文本与代码支持行号和语法高亮。</p>
+                            <div class="workflow-bar" style="--width:84%"><span></span></div>
+                        </div>
+                        <div class="workflow-tile">
+                            <div class="workflow-tile-top">
+                                <span class="workflow-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></span>
+                                <small>SAFE</small>
+                            </div>
+                            <h4>取消也有明确结果</h4>
+                            <p>已有文件会保留并告知路径；源文件若在任务中被替换，也不会误删。</p>
+                            <div class="workflow-bar" style="--width:64%"><span></span></div>
+                        </div>
+                    </div>
+                </article>
+            </div>
+            <div class="capabilities-more" data-reveal>
+                <a class="text-link" href="formats.html">查看完整格式、分卷规则与安全边界 <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+            </div>
         </div>
-      </div>
+    </section>
+    <section class="section gallery-section" id="showcase" aria-labelledby="gallery-title">
+        <div class="container">
+            <div class="section-head" data-reveal>
+                <div class="section-kicker">界面实拍</div>
+                <h2 class="section-title" id="gallery-title">真实 v4.8 界面，不画概念图</h2>
+                <p class="section-subtitle">以下截图来自当前 app/www 界面，覆盖深色、浅色、实时任务、任务历史与移动端布局。</p>
+            </div>
+            <div class="gallery-tabs" role="tablist" aria-label="选择界面截图">
+                <button class="gallery-tab" type="button" role="tab" id="gallery-tab-dark" aria-controls="gallery-panel-dark" aria-selected="true" tabindex="0" data-gallery-tab="dark">深色主题</button>
+                <button class="gallery-tab" type="button" role="tab" id="gallery-tab-light" aria-controls="gallery-panel-light" aria-selected="false" tabindex="-1" data-gallery-tab="light">浅色主题</button>
+                <button class="gallery-tab" type="button" role="tab" id="gallery-tab-task" aria-controls="gallery-panel-task" aria-selected="false" tabindex="-1" data-gallery-tab="task">实时任务</button>
+                <button class="gallery-tab" type="button" role="tab" id="gallery-tab-history" aria-controls="gallery-panel-history" aria-selected="false" tabindex="-1" data-gallery-tab="history">任务历史</button>
+                <button class="gallery-tab" type="button" role="tab" id="gallery-tab-mobile" aria-controls="gallery-panel-mobile" aria-selected="false" tabindex="-1" data-gallery-tab="mobile">移动端</button>
+            </div>
+            <div class="gallery-frame" data-reveal style="--reveal-delay:70ms">
+                <figure class="gallery-panel" id="gallery-panel-dark" role="tabpanel" aria-labelledby="gallery-tab-dark" data-gallery-panel="dark">
+                    <a href="images/v48-dark.png" target="_blank" rel="noopener" aria-label="查看深色主题界面原图">
+                        <img class="gallery-shot" src="images/v48-dark.png" width="1440" height="1000" alt="CHzip v4.8 深色主题主界面，显示旅行相册.zip 的文件树、解压设置与输出路径">
+                    </a>
+                    <figcaption class="gallery-caption">
+                        <div><strong>深色主题</strong><p>等高文件区与设置区，分卷、当前任务与输出预览在同一屏内保持清晰。</p></div>
+                        <a class="text-link" href="images/v48-dark.png" target="_blank" rel="noopener">查看原图 <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg></a>
+                    </figcaption>
+                </figure>
+                <figure class="gallery-panel" id="gallery-panel-light" role="tabpanel" aria-labelledby="gallery-tab-light" data-gallery-panel="light" hidden>
+                    <a href="images/v48-light.png" target="_blank" rel="noopener" aria-label="查看浅色主题界面原图">
+                        <img class="gallery-shot" src="images/v48-light.png" width="1440" height="1000" loading="lazy" alt="CHzip v4.8 浅色主题主界面，相同文件树与设置以明亮配色呈现">
+                    </a>
+                    <figcaption class="gallery-caption">
+                        <div><strong>浅色主题</strong><p>完整亮色配色，与深色主题共享相同信息层级和操作位置。</p></div>
+                        <a class="text-link" href="images/v48-light.png" target="_blank" rel="noopener">查看原图 <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg></a>
+                    </figcaption>
+                </figure>
+                <figure class="gallery-panel" id="gallery-panel-task" role="tabpanel" aria-labelledby="gallery-tab-task" data-gallery-panel="task" hidden>
+                    <a href="images/v48-task.png" target="_blank" rel="noopener" aria-label="查看实时任务界面原图">
+                        <img class="gallery-shot" src="images/v48-task.png" width="1440" height="1000" loading="lazy" alt="CHzip v4.8 深色主题实时任务界面，主任务显示进度和速度，顶部任务流显示其他后台任务">
+                    </a>
+                    <figcaption class="gallery-caption">
+                        <div><strong>实时任务与后台队列</strong><p>主任务保留在主操作栏，其他后台任务独立展示；关闭页面后仍在 NAS 上继续。</p></div>
+                        <a class="text-link" href="images/v48-task.png" target="_blank" rel="noopener">查看原图 <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg></a>
+                    </figcaption>
+                </figure>
+                <figure class="gallery-panel" id="gallery-panel-history" role="tabpanel" aria-labelledby="gallery-tab-history" data-gallery-panel="history" hidden>
+                    <a href="images/v48-history.png" target="_blank" rel="noopener" aria-label="查看任务历史界面原图">
+                        <img class="gallery-shot" src="images/v48-history.png" width="1440" height="1000" loading="lazy" alt="CHzip v4.8 任务历史弹窗，列出解压成功、体检通过和解压失败等记录">
+                    </a>
+                    <figcaption class="gallery-caption">
+                        <div><strong>任务历史</strong><p>成功、失败与体检记录保留关键路径和结果，重试或清理源包前更容易核对。</p></div>
+                        <a class="text-link" href="images/v48-history.png" target="_blank" rel="noopener">查看原图 <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg></a>
+                    </figcaption>
+                </figure>
+                <figure class="gallery-panel" id="gallery-panel-mobile" role="tabpanel" aria-labelledby="gallery-tab-mobile" data-gallery-panel="mobile" hidden>
+                    <a href="images/v48-mobile.png" target="_blank" rel="noopener" aria-label="查看移动端界面原图">
+                        <img class="gallery-shot is-mobile" src="images/v48-mobile.png" width="390" height="844" loading="lazy" alt="CHzip v4.8 移动端深色布局，常显预览入口与底部固定操作栏保持可触达">
+                    </a>
+                    <figcaption class="gallery-caption">
+                        <div><strong>移动端布局</strong><p>预览入口常显，主要操作在底部固定栏保持可触达，窄屏下信息自然纵向排列。</p></div>
+                        <a class="text-link" href="images/v48-mobile.png" target="_blank" rel="noopener">查看原图 <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg></a>
+                    </figcaption>
+                </figure>
+            </div>
+        </div>
+    </section>
+    <section class="section install-section" aria-labelledby="install-title">
+        <div class="container">
+            <div class="section-head" data-reveal>
+                <div class="section-kicker">安装与下载</div>
+                <h2 class="section-title" id="install-title">三步跑起来，先把权限给对</h2>
+                <p class="section-subtitle">在 fnOS 应用中心手动安装对应架构的 .fpk，授权源文件和输出目录的读写权限，再从文件管理器右键打开压缩包。</p>
+            </div>
+            <div class="install-steps">
+                <article class="step-card" data-reveal>
+                    <div class="step-top"><span class="step-number">01</span></div>
+                    <h3>在应用中心手动安装</h3>
+                    <p>上传对应架构的 <code>.fpk</code>。CHzip 声明 <code>nodejs_v22</code> 依赖，系统会自动准备 Node.js 运行时，无需另行编译。</p>
+                </article>
+                <article class="step-card is-key" data-reveal style="--reveal-delay:60ms">
+                    <div class="step-top"><span class="step-number">02</span><span class="step-badge">关键</span></div>
+                    <h3>授予源文件与输出目录读写权限</h3>
+                    <p>在 fnOS 应用设置中为 CHzip 授权共享目录。首次访问被拒时，也可在文件管理器右键文件夹 → 属性 → 权限，为该文件夹新增应用权限。</p>
+                </article>
+                <article class="step-card" data-reveal style="--reveal-delay:120ms">
+                    <div class="step-top"><span class="step-number">03</span></div>
+                    <h3>右键压缩包，使用 CHzip 打开</h3>
+                    <p>预览文件树、勾选需要的文件、选择目标目录，再点“开始解压”。常用分卷可直接从任意入口打开。</p>
+                </article>
+            </div>
+            <div class="arch-helper" data-reveal>
+                <div>
+                    <h3>不确定该下 x86_64 还是 arm64？</h3>
+                    <p>在 fnOS 终端运行右侧命令查看 CPU 架构：输出 <code>x86_64</code> 选 x86_64；输出 <code>aarch64</code> 选 arm64。</p>
+                </div>
+                <div class="command-box">
+                    <div class="command-box-head">
+                        <span>fnOS 终端</span>
+                        <button class="copy-button" type="button" data-copy-text="uname -m" aria-label="复制架构查询命令">复制</button>
+                    </div>
+                    <div class="command-line"><code>uname -m</code></div>
+                </div>
+            </div>
+
+            <div class="download-block" id="download">
+                <div class="download-head" data-reveal>
+                    <div>
+                        <h3 class="section-title">选择架构，下载安装包</h3>
+                        <p>两个架构均包含完整功能。下载状态与 SHA256 会从发布目录实时检查；未同步的产物不会伪装成可下载。</p>
+                    </div>
+                    <a class="text-link" href="install.html#architecture">查看详细架构与安装说明 <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+                </div>
+                <div class="package-grid">
+                    <article class="package-card" data-package-card data-arch="x86_64" data-reveal>
+                        <div class="package-top">
+                            <span class="package-arch"><span class="package-arch-icon"><svg class="icon" aria-hidden="true"><use href="#i-package"></use></svg></span>x86_64</span>
+                            <span class="package-state" data-package-state>正在检查安装包</span>
+                        </div>
+                        <h3>飞牛 fnOS x86_64 安装包</h3>
+                        <p>适用于采用 Intel 与 AMD 64 位处理器的 NAS 设备。</p>
+                        <div class="package-badges"><span>内置 7-Zip 内核</span><span>自动安装 Node.js</span><span>.fpk 手动安装</span></div>
+                        <a class="button button-primary package-link" data-package-link data-arch="x86_64" href="dist/CHzip_4.8_x86_64.fpk" download>
+                            <span data-package-label>x86_64 安装包</span>
+                            <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                        </a>
+                    </article>
+                    <article class="package-card" data-package-card data-arch="arm64" data-reveal style="--reveal-delay:70ms">
+                        <div class="package-top">
+                            <span class="package-arch"><span class="package-arch-icon"><svg class="icon" aria-hidden="true"><use href="#i-package"></use></svg></span>arm64</span>
+                            <span class="package-state" data-package-state>正在检查安装包</span>
+                        </div>
+                        <h3>飞牛 fnOS arm64 安装包</h3>
+                        <p>适用于 aarch64 架构的 ARM 设备，例如树莓派、RK3588 与飞腾平台。</p>
+                        <div class="package-badges"><span>内置 7-Zip 内核</span><span>自动安装 Node.js</span><span>.fpk 手动安装</span></div>
+                        <a class="button button-primary package-link" data-package-link data-arch="arm64" href="dist/CHzip_4.8_arm64.fpk" download>
+                            <span data-package-label>arm64 安装包</span>
+                            <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                        </a>
+                    </article>
+                </div>
+                <div class="checksum-box is-pending" data-reveal>
+                    <div class="checksum-head">
+                        <h3>SHA256 校验清单</h3>
+                        <span data-checksum-state>校验信息待发布同步</span>
+                    </div>
+                    <div class="checksum-list" data-checksum-list>
+                        <p class="checksum-pending">发布校验文件尚未同步，请在发布产物更新后刷新本页。</p>
+                    </div>
+                </div>
+                <p class="download-note" data-reveal>
+                    <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+                    <span>页面读取 version.json 与 dist/SHA256SUMS.txt。产物未同步时，对应入口会自动锁定并标注“待发布同步”，不会继续展示旧哈希。</span>
+                </p>
+                <div class="release-fallback" data-reveal>
+                    <p>也可以直接从 GitHub Releases 查看全部版本与历史归档。源码开放，欢迎审查、提交 Issue 或参与改进。</p>
+                    <div class="release-fallback-actions">
+                        <a class="button button-secondary button-sm" href="https://github.com/chanhuan1/CHzip/releases" target="_blank" rel="noopener noreferrer">GitHub Releases <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg></a>
+                        <a class="button button-ghost button-sm" href="https://github.com/chanhuan1/CHzip" target="_blank" rel="noopener noreferrer">查看源码 <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+    <section class="section section-tight" aria-labelledby="faq-title">
+        <div class="container">
+            <div class="section-head" data-reveal>
+                <div class="section-kicker">常见问题</div>
+                <h2 class="section-title" id="faq-title">第一次用，先把这几件事弄明白</h2>
+                <p class="section-subtitle">安装、权限、分卷和乱码的高频问题都在这里；更多细节已整理到完整 FAQ。</p>
+            </div>
+            <div class="faq-preview" data-reveal>
+                <div class="faq-list">
+                    <details class="faq-item" open>
+                        <summary>分卷压缩包应该点哪个文件打开？</summary>
+                        <div class="faq-answer"><p>常用分卷都可以右键选择 CHzip 打开：数字分卷支持 .001–.010，ZIP 传统分卷可从 .z01 打开，旧式 RAR 可从 .r00 打开，新式 RAR 可直接右键 .part1.rar。应用会自动回溯首卷并扫描同组文件，缺卷时立即提示。</p></div>
+                    </details>
+                    <details class="faq-item">
+                        <summary>提示无法读取文件或权限不足怎么办？</summary>
+                        <div class="faq-answer"><p>先在 fnOS 的应用设置中给 CHzip 授予源压缩包所在目录与输出目录的读写权限。若只是单个文件夹被拒，可在文件管理器右键该文件夹 → 属性 → 权限，为它新增 CHzip 应用权限，再回到页面重试。</p></div>
+                    </details>
+                    <details class="faq-item">
+                        <summary>中文密码或老压缩包文件名乱码怎么处理？</summary>
+                        <div class="faq-answer"><p>中文密码按稳定参数方式交给 7-Zip，旧式 ZIP 会自动增加 GBK 兼容回退。文件名乱码可在界面切换 UTF-8、GBK、Big5、Shift-JIS 或韩文代码页；检测到疑似乱码时，页面也会给出切换建议。</p></div>
+                    </details>
+                    <details class="faq-item">
+                        <summary>关闭浏览器后，解压会中断吗？</summary>
+                        <div class="faq-answer"><p>不会。已启动的解压任务由独立后台 Worker 执行，关闭浏览器页面不会停止任务；再次进入对应压缩包页面时可以恢复进度，也可以从历史记录查看终态与输出路径。</p></div>
+                    </details>
+                </div>
+                <div class="faq-more">
+                    <a class="text-link" href="faq.html">查看全部常见问题 <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="final-cta" aria-labelledby="cta-title">
+        <div class="container">
+            <div class="cta-panel" data-reveal>
+                <h2 id="cta-title">把下一个压缩包，<br>交给 <span>CHzip</span>。</h2>
+                <p>在 fnOS 里少一点命令行，多一点确定。安装包、权限提示、使用步骤和排障说明都已备好。</p>
+                <div class="cta-actions">
+                    <a class="button button-primary button-lg" href="#download"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg><span>获取 CHzip</span></a>
+                    <a class="button button-secondary button-lg" href="install.html"><span>查看安装指南</span><svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+                </div>
+            </div>
+        </div>
+    </section>
+</main><footer class="site-footer">
+    <div class="container footer-grid">
+        <div class="footer-brand">
+            <a class="brand" href="index.html" aria-label="CHzip 首页">
+                <img src="ICON_256.PNG" alt="" width="38" height="38" loading="lazy">
+                <span class="brand-copy">
+                    <span class="brand-name">CHzip</span>
+                    <span class="brand-tag">飞牛智能分卷解压</span>
+                </span>
+            </a>
+            <p>面向 fnOS 文件管理器右键场景的本地分卷解压工具。分卷合并、免解压预览、选择性解压与密码管理，都在一个界面里完成。</p>
+            <div class="footer-chips">
+                <span>GPL-3.0</span>
+                <span>fnOS x86_64 / arm64</span>
+                <span>当前 <span data-version-label>v4.8</span></span>
+            </div>
+        </div>
+        <div class="footer-col">
+            <h2>页面</h2>
+            <ul>
+                <li><a href="index.html">产品首页</a></li>
+                <li><a href="install.html">安装指南</a></li>
+                <li><a href="formats.html">格式与规格</a></li>
+                <li><a href="changelog.html">更新记录</a></li>
+                <li><a href="faq.html">常见问题</a></li>
+            </ul>
+        </div>
+        <div class="footer-col">
+            <h2>项目</h2>
+            <ul>
+                <li><a href="https://github.com/chanhuan1/CHzip" target="_blank" rel="noopener noreferrer">GitHub 仓库</a></li>
+                <li><a href="https://github.com/chanhuan1/CHzip/releases" target="_blank" rel="noopener noreferrer">Release 归档</a></li>
+                <li><a href="https://github.com/chanhuan1/CHzip/issues" target="_blank" rel="noopener noreferrer">问题反馈</a></li>
+                <li><a href="https://github.com/chanhuan1/CHzip/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0 许可</a></li>
+            </ul>
+        </div>
+        <div class="footer-col">
+            <h2>许可与来源</h2>
+            <p>CHzip 基于 GNU GPL-3.0 开源，源自 XinZip 与飞牛论坛原帖继续开发。内置 7-Zip（LGPL）与 Inter 字体（SIL OFL），分别遵循各自上游许可。</p>
+        </div>
     </div>
-  </section>
-
-  <!-- 页脚 -->
-  <footer>
-    <div class="fl">
-      <a href="https://github.com/chanhuan1/CHzip" target="_blank" rel="noopener">GitHub 仓库</a>
-      <a href="https://github.com/chanhuan1/CHzip/releases" target="_blank" rel="noopener">Release 下载</a>
-      <a href="https://github.com/chanhuan1/CHzip/issues" target="_blank" rel="noopener">问题反馈 (Issue)</a>
-      <a href="https://github.com/chanhuan1/CHzip/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0 许可</a>
-      <a href="dist/CHzip_4.8_x86_64.fpk" download>x86_64 安装包</a>
-      <a href="dist/CHzip_4.8_arm64.fpk" download>arm64 安装包</a>
-      <a href="dist/SHA256SUMS.txt" target="_blank">SHA256 校验清单</a>
+    <div class="container footer-bottom">
+        <p>© <span data-current-year>2026</span> CHzip · 第三方开源项目，与飞牛官方无隶属关系</p>
+        <p>展示版本 <strong data-version-label>v4.8</strong></p>
     </div>
-    <div>
-      CHzip <span class="mono">v<span data-ver>4.7</span></span> · 面向飞牛私有云（fnOS）原生设计的专业解压套件 · 纯原生零第三方依赖
-    </div>
-    <div class="footer-stats is-loading" id="downloadStats" role="status" aria-live="polite">
-      <span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v8.9M4.6 7.2 8 10.6l3.4-3.4M2.5 12.5h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> <strong data-download-total>--</strong> 次 GitHub Release 下载</span>
-      <span class="stat-sep">·</span>
-      <span>v4.8 x86_64 <strong data-download-x86>--</strong> 次</span>
-      <span class="stat-sep">·</span>
-      <span>v4.8 arm64 <strong data-download-arm>--</strong> 次</span>
-      <span class="stat-sep">·</span>
-      <span><svg class="star-icon" aria-hidden="true"><use href="#i-star"/></svg> <strong data-stars>--</strong> Stars</span>
-    </div>
-  </footer>
-
-</div>
-
-<!-- 图片灯箱 (Modal Lightbox) -->
-<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="图片预览">
-  <button type="button" class="lightbox-close" id="lightboxClose" aria-label="关闭预览">&times;</button>
-  <img id="lightboxImg" src="" alt="放大预览">
-</div>
-
-<!-- 返回顶部 -->
-<button type="button" class="back-to-top" id="backToTop" aria-label="返回顶部" title="返回顶部">
-  <svg aria-hidden="true"><use href="#i-arrow-up"/></svg>
-</button>
-
-<script>
-// 1. 一键复制功能
-for (const btn of document.querySelectorAll('[data-copy]')) {
-  btn.addEventListener('click', async (e) => {
-    e.stopPropagation();
-    const text = btn.dataset.copy;
-    let ok = false;
-    try {
-      await navigator.clipboard.writeText(text);
-      ok = true;
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.cssText = 'position:fixed;top:-9999px;opacity:0';
-      document.body.appendChild(ta);
-      ta.select();
-      try { ok = document.execCommand('copy'); } catch { ok = false; }
-      document.body.removeChild(ta);
-    }
-    const orig = btn.textContent;
-    btn.textContent = ok ? '已复制' : '复制失败';
-    setTimeout(() => (btn.textContent = orig), 1600);
-  });
-}
-
-// 1.5 版本号统一填充：升版本时只改 changelog 的 version 字段（或 version.json），
-// 页面所有 data-ver 占位由 JS 从同一来源回填，避免 12 处硬编码漂移。
-(() => {
-  const VERSION = '4.8'; // 与 manifest 同步；发版时改这一处 + 下载链接文件名
-  document.querySelectorAll('[data-ver]').forEach((el) => (el.textContent = VERSION));
-})();
-
-// 1.55 阅读进度条 + 返回顶部：同一滚动监听，rAF 节流避免每帧强制重排。
-(() => {
-  const progress = document.getElementById('scrollProgress');
-  const toTop = document.getElementById('backToTop');
-  if (!progress || !toTop) return;
-
-  let ticking = false;
-  const update = () => {
-    ticking = false;
-    const doc = document.documentElement;
-    const scrollable = doc.scrollHeight - window.innerHeight;
-    const ratio = scrollable > 0 ? Math.min(1, window.scrollY / scrollable) : 0;
-    progress.style.width = `${(ratio * 100).toFixed(2)}%`;
-    // 滚动超过约一屏后显示返回顶部按钮
-    toTop.classList.toggle('show', window.scrollY > window.innerHeight * 0.6);
-  };
-  const onScroll = () => {
-    if (!ticking) {
-      ticking = true;
-      requestAnimationFrame(update);
-    }
-  };
-
-  window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', onScroll);
-  toTop.addEventListener('click', () => {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
-  });
-  update();
-})();
-
-// 1.6 下载次数：统计 GitHub Releases 中全部 .fpk 资产的下载量。
-// 页面主下载按钮虽然指向站内静态文件，但 Release 下载量是唯一无需后端、
-// 可公开审计且随版本累计的统计源；显示为“GitHub Release 下载”，避免夸大。
-(() => {
-  const box = document.getElementById('downloadStats');
-  if (!box || !location.protocol.startsWith('http')) return;
-
-  const formatCount = value => Number(value || 0).toLocaleString('zh-CN');
-  const setCounts = (total, x86, arm) => {
-    const totalEl = box.querySelector('[data-download-total]');
-    const x86El = box.querySelector('[data-download-x86]');
-    const armEl = box.querySelector('[data-download-arm]');
-    if (totalEl) totalEl.textContent = formatCount(total);
-    if (x86El) x86El.textContent = formatCount(x86);
-    if (armEl) armEl.textContent = formatCount(arm);
-    box.classList.remove('is-loading');
-  };
-
-  fetch('https://api.github.com/repos/chanhuan1/CHzip/releases?per_page=100', {
-    headers: { Accept: 'application/vnd.github+json' },
-    cache: 'no-store',
-  })
-    .then(response => (response.ok ? response.json() : null))
-    .then(releases => {
-      if (!Array.isArray(releases)) throw new Error('invalid release data');
-      let total = 0;
-      let x86 = 0;
-      let arm = 0;
-      for (const release of releases) {
-        for (const asset of release.assets || []) {
-          if (/\.fpk$/i.test(asset.name || '')) {
-            total += Number(asset.download_count || 0);
-            if (release.tag_name === 'v4.8' && asset.name === 'CHzip_4.8_x86_64.fpk') {
-              x86 += Number(asset.download_count || 0);
-            }
-            if (release.tag_name === 'v4.8' && asset.name === 'CHzip_4.8_arm64.fpk') {
-              arm += Number(asset.download_count || 0);
-            }
-          }
-        }
-      }
-      setCounts(total, x86, arm);
-    })
-    .catch(() => {
-      const totalEl = box.querySelector('[data-download-total]');
-      if (totalEl) totalEl.textContent = '暂不可用';
-      const x86El = box.querySelector('[data-download-x86]');
-      const armEl = box.querySelector('[data-download-arm]');
-      if (x86El) x86El.textContent = '--';
-      if (armEl) armEl.textContent = '--';
-      box.classList.remove('is-loading');
-    });
-})();
-
-// 1.7 Star 计数：拉取仓库公开信息，失败时静默降级为 '--'。
-// 与下载统计分属两个端点（stargazers 在 repo 端点，下载量在 releases 端点），
-// 互不阻塞；同样在本地 file:// 打开时跳过请求。
-(() => {
-  const starEl = document.querySelector('[data-stars]');
-  if (!starEl || !location.protocol.startsWith('http')) return;
-
-  fetch('https://api.github.com/repos/chanhuan1/CHzip', {
-    headers: { Accept: 'application/vnd.github+json' },
-    cache: 'no-store',
-  })
-    .then(response => (response.ok ? response.json() : null))
-    .then(repo => {
-      if (!repo || typeof repo.stargazers_count !== 'number') {
-        throw new Error('invalid repo data');
-      }
-      starEl.textContent = repo.stargazers_count.toLocaleString('zh-CN');
-    })
-    .catch(() => {
-      starEl.textContent = '--';
-    });
-})();
-
-// 2. 界面实测展示图片切换、WebP 回退、预加载与灯箱交互
-const tabs = Array.from(document.querySelectorAll('.gallery-tab'));
-const mainImg = document.getElementById('activeGalleryImg');
-const gallerySource = document.getElementById('gallerySource');
-const captionText = document.getElementById('galleryCaptionText');
-const lightbox = document.getElementById('lightbox');
-const lightboxImg = document.getElementById('lightboxImg');
-const lightboxClose = document.getElementById('lightboxClose');
-let lightboxLastFocus = null;
-
-function supportsWebp() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 1;
-  return canvas.toDataURL('image/webp').startsWith('data:image/webp');
-}
-const WEBP_OK = supportsWebp();
-
-// 相邻 tab 的图提前拉取，切换时不再白屏等待。
-const preloaded = new Set();
-function preloadTab(tab) {
-  const src = WEBP_OK ? tab.dataset.img : tab.dataset.imgFallback;
-  if (!src || preloaded.has(src)) return;
-  preloaded.add(src);
-  const im = new Image();
-  im.src = src;
-}
-
-function activateTab(tab, focus = false) {
-  tabs.forEach((t) => {
-    const active = t === tab;
-    t.classList.toggle('active', active);
-    t.setAttribute('aria-selected', String(active));
-    t.tabIndex = active ? 0 : -1;
-  });
-  const newSrc = WEBP_OK ? tab.dataset.img : tab.dataset.imgFallback;
-  const title = tab.dataset.title;
-  if (WEBP_OK && gallerySource) {
-    gallerySource.srcset = newSrc;
-  } else if (gallerySource) {
-    // 不支持 WebP 时移除 source，让 <img src>（PNG 回退）生效。
-    gallerySource.remove();
-  }
-  mainImg.src = newSrc;
-  mainImg.alt = `CHzip 界面截图：${title.split(' —— ')[0]}`;
-  captionText.textContent = title;
-  if (focus) tab.focus();
-  // 预加载左右邻居
-  const idx = tabs.indexOf(tab);
-  preloadTab(tabs[(idx + 1) % tabs.length]);
-  preloadTab(tabs[(idx - 1 + tabs.length) % tabs.length]);
-}
-
-tabs.forEach((tab, idx) => {
-  tab.addEventListener('click', () => activateTab(tab));
-  tab.addEventListener('keydown', (e) => {
-    let target = null;
-    if (e.key === 'ArrowRight') target = tabs[(idx + 1) % tabs.length];
-    if (e.key === 'ArrowLeft') target = tabs[(idx - 1 + tabs.length) % tabs.length];
-    if (e.key === 'Home') target = tabs[0];
-    if (e.key === 'End') target = tabs[tabs.length - 1];
-    if (target) {
-      e.preventDefault();
-      activateTab(target, true);
-    }
-  });
-});
-// 初始：预加载第 2 张
-if (tabs.length > 1) preloadTab(tabs[1]);
-
-function openLightbox() {
-  lightboxImg.src = mainImg.currentSrc || mainImg.src;
-  lightboxImg.alt = mainImg.alt;
-  lightbox.classList.add('open');
-  lightboxLastFocus = document.activeElement;
-  lightboxClose.focus();
-}
-
-function closeLightbox() {
-  lightbox.classList.remove('open');
-  if (lightboxLastFocus && typeof lightboxLastFocus.focus === 'function') {
-    lightboxLastFocus.focus();
-  }
-}
-
-mainImg.addEventListener('click', openLightbox);
-mainImg.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault();
-    openLightbox();
-  }
-});
-
-lightboxClose.addEventListener('click', closeLightbox);
-lightbox.addEventListener('click', (e) => {
-  if (e.target === lightbox) closeLightbox();
-});
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && lightbox.classList.contains('open')) {
-    closeLightbox();
-  }
-});
-
-// 3. FAQ 手风琴展开与收起（button + aria-expanded）
-document.querySelectorAll('.faq-q').forEach((q) => {
-  q.addEventListener('click', () => {
-    const item = q.closest('.faq-item');
-    const open = item.classList.toggle('open');
-    q.setAttribute('aria-expanded', String(open));
-  });
-});
-
-// 4. 更新日志：内置离线数据即时渲染，若处于 HTTP 协议则异步拉取最新数据
-(() => {
-  const box = document.getElementById('changelog');
-  if (!box) return;
-
-  // 内置离线完整版本记录，直接双击 HTML 打开即刻呈现
-  const defaultData = {
-    version: "4.8",
-    changelog: [
-      {
-        version: "v4.8",
-        date: "2026-10-28",
-        kind: "fix",
-        items: [
-          "补齐数字分卷右键入口：.001–.999、.z01–.z99、.r00–.r99 均可选择 CHzip 打开",
-          "从 .002 等后续分卷打开时自动回溯首卷并扫描整组分卷，不再只能点击 .001",
-          "新增右键入口与分卷回溯回归测试，测试增至 528 项"
-        ]
-      },
-      {
-        version: "v4.8",
-        date: "2026-10-25",
-        kind: "change",
-        items: [
-          "桌面文件树与解压设置等高对齐，两栏独立滚动，窄屏保持自然文档流",
-          "识别到分卷后默认展开文件名与大小，减少手动查找步骤",
-          "文件工具与任务历史改为更轻量的视觉层级，保留原有操作与信息密度",
-          "文件扫描加入稳定骨架行，减少目录加载时的布局跳动",
-          "提高修改时间、类型与大小的可读性，统一响应式覆盖顺序与触控尺寸",
-          "没有传入压缩包时也可打开密码管理器并勾选删除源包，其余解压操作保持禁用",
-          "顶部实时工作流只显示其他后台任务，主任务改用单一 jobs 轮询并避免重复挂载任务行",
-          "顶部后台任务增加平滑进度线，降低刷新跳变并尊重 reduced-motion",
-          "桌面操作栏保留原位置，移动端继续底部吸附，补充回归测试至 524 项",
-          "介绍页重新截取当前界面，并新增顶部实时工作流展示"
-        ]
-      },
-      {
-        version: "v4.6",
-        date: "2026-10-24",
-        kind: "add",
-        items: [
-          "重构任务操作区：解压按钮前置，移动端改为底部固定操作栏，进度与操作始终可触达",
-          "移动端触控目标提升至 44px，文件预览入口常显，弹窗改为底部停靠并限制在视口内",
-          "将解压成功后删除源压缩包并入任务栏，采用与底层一致的描边按钮和蓝色勾选反馈",
-          "精简桌面信息层级并统一圆角、阴影、焦点态和 reduced-motion 行为，重新截取真实界面截图",
-          "进度为 0% 时隐藏数字标签，优化密码、预览、文件树、目录选择和浅色/深色主题体验",
-          "补充响应式与交互回归测试，测试增至 513 项"
-        ]
-      },
-      {
-        version: "v4.5",
-        date: "2026-10-23",
-        kind: "add",
-        items: [
-          "高级选项新增自动拍平开关，默认开启；关闭后保留原始目录结构",
-          "新增 XAR、CPIO、RPM、DEB、MSI、CHM 与磁盘/文件系统镜像的强签名识别与解释纠正",
-          "优化进度回写、日志尾部缓冲、选择性解压列表复用与密码探测成员选择",
-          "修复 worker 启动/取消竞态，超时启动占位可回收，取消立即收敛终态",
-          "同步更新 API、README、贡献指南与介绍页文档，测试增至 498 项"
-        ]
-      },
-      {
-        version: "v4.4",
-        date: "2026-10-23",
-        kind: "fix",
-        items: [
-          "新增文件头识别：后缀与实际格式不一致时，按 RAR、ZIP、7Z、WIM 等真实格式打开",
-          "固实压缩包密码验证优先测试归档中的第一个加密文件，避免扫描包尾",
-          "密码验证超时后可跳过同步预验证，直接整包解压并由后台 Worker 继续校验",
-          "选择性解压删除源码锁外的重复预检，避免同一密码与列表验证重复执行",
-          "补充文件头识别、固实包验证、验证超时回退和重复预检回归测试，测试增至 492 项"
-        ]
-      },
-      {
-        version: "v4.3",
-        date: "2026-10-22",
-        kind: "fix",
-        items: [
-          "移除同盘串行限制，任务并发统一由全局槽位控制，并修复队列容量计算与补位推进",
-          "修复排队任务取消卡死、创建阶段假取消与停止按钮重复启用问题",
-          "新增来源与输出目录任务锁，拦截并发覆盖、注释写入冲突和同目录重复解压",
-          "加密包通过实际测试加密成员确认密码；验证超时返回明确错误，不再仅凭目录读取判定成功",
-          "修正同名冲突策略：自动重命名使用新目录，覆盖、跳过、保留较新安全复用同名目录",
-          "文件树新增修改时间、类型、大小列与搜索计数/清除；补全滚动位置、焦点循环和键盘操作体验",
-          "恢复 v4.0 稳定密码参数传递方式，并兼容旧式 ZIP 中文密码；WebCrypto 不可用时拒绝保存明文",
-          "修复超长文件名部分救援误报、缩略图缓存泄漏、共享目录识别与 ZIP 主卷缺失提示等问题",
-          "补充并发、取消、密码、路径、缓存、文件树与打包回归测试，测试增至 485 项"
-        ]
-      },
-      {
-      version: "v4.2",
-      date: "2026-10-08",
-      kind: "change",
-      items: [
-        "常规版本更新与体验优化",
-        "稳定性与兼容性改进",
-        "界面与交互细节优化",
-        "内部实现打磨"
-      ]
-    },
-    {
-      version: "v4.1",
-      date: "2026-10-04",
-      kind: "fix",
-      items: [
-        "修复选择性解压时无法勾选“解压成功后删除源压缩包”的问题",
-        "所选文件全部解压成功后自动删除源压缩包；分卷压缩包会自动清理全部卷",
-        "删除源压缩包前重新校验源文件指纹；失败、取消或源文件被替换时不会误删",
-        "补充 12 个回归用例，覆盖选择性解压、分卷、嵌套压缩包、取消与源文件变化等场景"
-      ]
-    },
-    {
-      version: "v4.0",
-      date: "2026-09-25",
-        kind: "add",
-        items: [
-          "品牌图标全套更换：全新极光暗夜深蓝渐变 + 水晶毛玻璃 + 金色拉链视觉设计，覆盖全尺寸档位",
-          "目录树体验优化：专属彩色格式图标（代码/图片/视频/音频/压缩包/文档/PDF）",
-          "层级虚线对齐与折叠优化：支持双击折叠、单击选中高亮以及「全部展开/折叠」快捷控制",
-          "顶栏胶囊对齐：状态徽章与快捷按钮统一 34px 高度与蓝底高光 hover 动效"
-        ]
-      },
-      {
-        version: "v3.9",
-        date: "2026-09-24",
-        kind: "fix",
-        items: [
-          "包内图片缩略图墙：免解压快速浏览压缩包内所有图片，支持瀑布流排布与大图预览",
-          "PDF 格式免解压直读：内置流式渲染器，无需解压直接查看包内文档",
-          "代码高亮器升级：支持常见 20+ 编程语言行号与语法高亮查看"
-        ]
-      },
-      {
-        version: "v3.8",
-        date: "2026-09-20",
-        kind: "fix",
-        items: [
-          "增强任务取消机制：中止任务时自动彻底清理未完成半成品目录，杜绝残留占用磁盘",
-          "密码安全覆写：临时解压密码文件用后多次随机数据覆写再删除，防止磁盘残留取证",
-          "源文件指纹比对：解压前后进行校验，确保原压缩文件安全无损坏"
-        ]
-      },
-      {
-        version: "v3.7",
-        date: "2026-09-15",
-        kind: "change",
-        items: [
-          "双架构自动分发：优化 x86_64 与 arm64 架构独立打包逻辑，体积降低 45%",
-          "多代码页智能回退：UTF-8 / GBK / Big5 / Shift-JIS / EUC-KR 一键切换并记住偏好",
-          "飞牛桌面右键桥接协议稳定性强化，解决深层目录路径转义问题"
-        ]
-      }
-    ]
-  };
-
-  const esc = s => String(s == null ? '' : s)
-    .replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const KIND = { add: ['新增', 'k-add'], fix: ['修复', 'k-fix'], change: ['调整', 'k-chg'] };
-
-  function render(data) {
-    const list = Array.isArray(data.changelog) ? data.changelog : [];
-    if (!list.length) {
-      box.innerHTML = `<div class="changelog-loading">当前版本 <span class="mono">${esc(data.version || 'v4.0')}</span>：暂无更多更新说明</div>`;
-      return;
-    }
-    const VISIBLE = 2; // 默认展示最新 2 个版本，其余折叠
-    const hiddenCount = Math.max(0, list.length - VISIBLE);
-    const items = list.map((it, idx) => {
-      const isCollapsed = idx >= VISIBLE;
-      const lis = Array.isArray(it.items) ? it.items : [];
-      return `<div class="logitem${idx === 0 ? ' is-latest' : ''}${isCollapsed ? ' collapsed' : ''}">
-        <div class="loghead">
-          <span class="logver">${esc(it.version || '')}</span>
-          ${idx === 0 ? '<span class="logbadge">最新版本</span>' : ''}
-          ${it.kind ? `<span class="logkind ${(KIND[it.kind] || KIND.change)[1]}">${(KIND[it.kind] || KIND.change)[0]}</span>` : ''}
-          ${it.date ? `<span class="logdate">${esc(it.date)}</span>` : ''}
-        </div>
-        <ul class="loglist">${lis.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-      </div>`;
-    }).join('');
-
-    const toggle = hiddenCount > 0
-      ? `<div class="log-toggle" id="logToggle"><button type="button">
-          展开全部 <span class="mono">${hiddenCount}</span> 个历史版本
-          <span class="arrow">▾</span></button></div>`
-      : '';
-    box.innerHTML = items + toggle;
-
-    const btn = document.getElementById('logToggle');
-    if (btn) {
-      btn.addEventListener('click', () => {
-        const open = btn.classList.toggle('open');
-        box.querySelectorAll('.logitem.collapsed').forEach(el => el.classList.toggle('collapsed', !open));
-        btn.querySelector('button').innerHTML = open
-          ? `收起历史版本 <span class="arrow">▴</span>`
-          : `展开全部 <span class="mono">${hiddenCount}</span> 个历史版本 <span class="arrow">▾</span>`;
-      });
-    }
-  }
-
-  // 1. 立即渲染内置数据，无论本地双击直接打开还是静态托管均完美呈现
-  render(defaultData);
-  // 同步 data-ver 版本号来源
-  document.querySelectorAll('[data-ver]').forEach((el) => (el.textContent = defaultData.version));
-
-  // 2. 若在 HTTP/HTTPS 环境下，尝试请求静态文件获取最新数据
-  if (location.protocol.startsWith('http')) {
-    fetch('version.json', { cache: 'no-store' })
-      .then(r => r.ok ? r.json() : null)
-      .then(d => {
-        if (d && d.changelog) {
-          render(d);
-          document.querySelectorAll('[data-ver]').forEach((el) => (el.textContent = d.version));
-        }
-      })
-      .catch(() => {});
-  }
-})();
-</script>
+</footer>
 </body>
 </html>

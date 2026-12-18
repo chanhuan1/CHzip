@@ -9,9 +9,12 @@ const {
   computeDirectoryStats,
   computeSelectionCounts,
   createSearchScheduler,
+  defaultSortDirection,
   renderBatches,
   searchFiles,
   selectionState,
+  sortEntries,
+  sortTree,
   stateFromCounts,
 } = require("../app/www/js/tree");
 
@@ -277,5 +280,83 @@ test("computeDirectoryStats aggregates file count and total size", () => {
 
   assert.deepEqual(stats.get(root), { fileCount: 3, totalSize: 400 });
   assert.deepEqual(stats.get(sub), { fileCount: 1, totalSize: 50 });
+});
+
+test("sortTree sorts directories by recursive size and files by size while keeping directories first", () => {
+  const entries = [
+    { path: "small-dir/a.txt", type: "file", size: 10, modified: "2026-01-02 10:00:00" },
+    { path: "big-dir/sub/movie.mkv", type: "file", size: 9000, modified: "2026-03-01 08:00:00" },
+    { path: "big-dir/note.txt", type: "file", size: 50, modified: "2026-02-01 08:00:00" },
+    { path: "tiny.jpg", type: "file", size: 100, modified: "2026-01-01 00:00:00" },
+    { path: "huge.mp4", type: "file", size: 5000, modified: "2026-05-01 00:00:00" },
+    { path: "mid.bin", type: "file", size: 500, modified: "" },
+  ];
+  const tree = buildTree(entries);
+  const directoryStats = computeDirectoryStats(tree);
+
+  assert.equal(defaultSortDirection("size"), "desc");
+  assert.equal(defaultSortDirection("modified"), "desc");
+  assert.equal(defaultSortDirection("name"), "asc");
+  assert.equal(defaultSortDirection("type"), "asc");
+
+  // 按大小降序：大文件夹在前，根目录大文件在前，目录内大项也在前
+  sortTree(tree, { key: "size", direction: "desc", directoryStats });
+  assert.deepEqual(
+    tree.map((node) => node.name),
+    ["big-dir", "small-dir", "huge.mp4", "mid.bin", "tiny.jpg"],
+  );
+  assert.deepEqual(
+    tree[0].children.map((node) => node.name),
+    ["sub", "note.txt"],
+  );
+
+  // 按大小升序：文件夹依然排在文件前，各自按大小升序
+  sortTree(tree, { key: "size", direction: "asc", directoryStats });
+  assert.deepEqual(
+    tree.map((node) => node.name),
+    ["small-dir", "big-dir", "tiny.jpg", "mid.bin", "huge.mp4"],
+  );
+
+  // 按修改时间降序：最新在前，缺失时间排最后
+  sortTree(tree, { key: "modified", direction: "desc", directoryStats });
+  assert.deepEqual(
+    tree.filter((node) => node.type === "file").map((node) => node.name),
+    ["huge.mp4", "tiny.jpg", "mid.bin"],
+  );
+
+  // 按类型升序：BIN < JPEG < MP4
+  sortTree(tree, { key: "type", direction: "asc", directoryStats });
+  assert.deepEqual(
+    tree.filter((node) => node.type === "file").map((node) => node.name),
+    ["mid.bin", "tiny.jpg", "huge.mp4"],
+  );
+
+  // 按名称降序还原自然序倒序
+  sortTree(tree, { key: "name", direction: "desc", directoryStats });
+  assert.deepEqual(
+    tree.map((node) => node.name),
+    ["small-dir", "big-dir", "tiny.jpg", "mid.bin", "huge.mp4"],
+  );
+});
+
+test("sortEntries sorts flat search results without mutating the source list", () => {
+  const matches = [
+    { path: "a/part2.mp4", name: "part2.mp4", type: "file", size: 200, modified: "2026-01-01" },
+    { path: "b/part10.mp4", name: "part10.mp4", type: "file", size: 800, modified: "2026-04-01" },
+    { path: "c/part1.mp4", name: "part1.mp4", type: "file", size: 500, modified: "2026-02-01" },
+  ];
+  const bySizeDesc = sortEntries(matches, { key: "size", direction: "desc" });
+  assert.deepEqual(
+    bySizeDesc.map((entry) => entry.name),
+    ["part10.mp4", "part1.mp4", "part2.mp4"],
+  );
+  // 原数组不被原地修改
+  assert.equal(matches[0].name, "part2.mp4");
+
+  const byNameAsc = sortEntries(matches, { key: "name", direction: "asc" });
+  assert.deepEqual(
+    byNameAsc.map((entry) => entry.name),
+    ["part1.mp4", "part2.mp4", "part10.mp4"],
+  );
 });
 

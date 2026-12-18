@@ -97,40 +97,55 @@ function pathOfRoot(root) {
 
 /**
  * 把一组授权根解析为 realpath 后的物理路径数组（符号链接归一）。
+ * 单个失效根目录只跳过自身，避免因某一个挂载点离线导致其余正常共享目录全部不可用。
  */
 function resolveRootPaths(roots) {
-  return roots.map((root) => {
-    const resolved = fs.realpathSync(pathOfRoot(root));
-    return resolved;
-  });
+  const list = Array.isArray(roots) ? roots : [];
+  const resolvedRoots = [];
+  let lastError = null;
+  for (const root of list) {
+    try {
+      resolvedRoots.push(fs.realpathSync(pathOfRoot(root)));
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  if (list.length > 0 && resolvedRoots.length === 0 && lastError) {
+    throw lastError;
+  }
+  return resolvedRoots;
 }
 
 /**
  * 校验并把「用户选定的输出目录」解析为可写的物理路径。
  * 依次强制：绝对路径 -> 存在且可读写 -> 落在授权共享目录白名单内。
- * 任何一步失败都抛出中文错误（前端原样展示）。
+ * 任何一步失败都抛出带标准错误码的中文错误（前端原样展示）。
  */
 function resolveAuthorizedDirectory(candidatePath, roots) {
-  if (!path.isAbsolute(candidatePath)) {
-    throw new Error("目录必须使用绝对路径");
+  if (!candidatePath || typeof candidatePath !== "string" || !path.isAbsolute(candidatePath)) {
+    throw makeDirectoryError("DIRECTORY_NOT_AUTHORIZED", "目录必须使用绝对路径");
   }
 
   let resolved;
   try {
     resolved = fs.realpathSync(candidatePath);
+  } catch (error) {
+    throw makeDirectoryError("DIRECTORY_NOT_BROWSABLE", "目录不存在或应用没有读写权限");
+  }
+  try {
     assertUsableDirectory(resolved);
   } catch (error) {
-    throw new Error("目录不存在或应用没有读写权限");
+    throw makeDirectoryError("DIRECTORY_NOT_WRITABLE", "目录不存在或应用没有读写权限");
   }
 
   let authorizedRoots;
   try {
     authorizedRoots = resolveRootPaths(roots);
   } catch (error) {
-    throw new Error("授权共享目录不可用");
+    throw makeDirectoryError("DIRECTORY_NOT_AUTHORIZED", "授权共享目录不可用");
   }
   if (!authorizedRoots.some((root) => isPathInside(root, resolved))) {
-    throw new Error("目标目录不在应用授权的共享目录内");
+    throw makeDirectoryError("DIRECTORY_NOT_AUTHORIZED", "目标目录不在应用授权的共享目录内");
   }
   return resolved;
 }
@@ -226,7 +241,7 @@ function createUniqueOutputDir(destinationRoot, outputStem, options = {}) {
   const timeoutMs = options.timeoutMs || MAX_OUTPUT_DIR_TIMEOUT_MS;
   const startTime = Date.now();
 
-  for (let index = 1; index < maxAttempts; index += 1) {
+  for (let index = 1; index <= maxAttempts; index += 1) {
     if (Date.now() - startTime > timeoutMs) {
       throw new Error("创建解压目录超时");
     }
@@ -367,14 +382,15 @@ function findArchiveAccessibleRoot(archivePath, options = {}) {
 function discoverAuthorizedRoots(archivePath, options = {}) {
   const capabilityResolver = options.capabilityResolver
     || getDirectoryCapabilities;
+  const realpathResolver = options.realpathResolver || fs.realpathSync;
   const candidates = [
-    ...(options.candidateRoots || defaultRootCandidates(archivePath)),
+    ...(options.candidateRoots || defaultRootCandidates(archivePath, options)),
   ];
   try {
     candidates.push(findArchiveAccessibleRoot(archivePath, {
       capabilityResolver,
       platform: options.platform,
-      realpathResolver: options.realpathResolver,
+      realpathResolver,
     }));
   } catch (error) {
     // The archive directory candidate remains available as a safe fallback.
@@ -382,7 +398,7 @@ function discoverAuthorizedRoots(archivePath, options = {}) {
   const accessible = [];
   for (const candidate of candidates) {
     try {
-      const resolved = fs.realpathSync(candidate);
+      const resolved = realpathResolver(candidate);
       const capabilities = capabilityResolver(resolved);
       if (
         (capabilities.canBrowse || capabilities.canSelect)
@@ -447,6 +463,9 @@ function validateDirectoryName(name) {
  * 重名返回 DIRECTORY_EXISTS，其余失败映射为相应错误码。
  */
 function createAuthorizedDirectory(parentPath, name, roots) {
+  if (!parentPath || typeof parentPath !== "string" || !path.isAbsolute(parentPath)) {
+    throw makeDirectoryError("DIRECTORY_NOT_AUTHORIZED", "目录必须使用绝对路径");
+  }
   let parent;
   try {
     parent = fs.realpathSync(parentPath);

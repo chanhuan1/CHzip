@@ -18,16 +18,37 @@
 
     const stack = []; // [{ backdrop, previousFocus }]
 
+    function backdropRank(backdrop) {
+        if (backdrop.classList?.contains("preview-backdrop")) {
+            return 3;
+        }
+        if (backdrop.classList?.contains("nested-dialog-backdrop")) {
+            return 2;
+        }
+        return 1;
+    }
+
     function topVisibleBackdrop() {
         const all = document.querySelectorAll(BACKDROP_SELECTOR);
-        // 取 z-index 最高的可见者。由于 z-index 是 CSS 写死的，简单起见
-        // 按 DOM 顺序倒序找第一个 hidden=false。
+        // 与 app.js 的 Esc 关闭顺序对齐：preview(1000) > nested(60) > 普通(50)，
+        // 同一层级按 DOM 顺序倒序优先。
+        let best = null;
+        let bestRank = 0;
         for (let i = all.length - 1; i >= 0; i -= 1) {
-            if (!all[i].hidden) {
-                return all[i];
+            const el = all[i];
+            if (el.hidden) {
+                continue;
+            }
+            const rank = backdropRank(el);
+            if (rank > bestRank) {
+                best = el;
+                bestRank = rank;
+                if (rank === 3) {
+                    break;
+                }
             }
         }
-        return null;
+        return best;
     }
 
     function onBackdropShown(backdrop) {

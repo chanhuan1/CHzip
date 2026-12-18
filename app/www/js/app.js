@@ -46,10 +46,12 @@
     }());
 
     state.onPreviewFile = previewFile;
+    state.onThumbSelect = () => uiTree.updateSelectionSummary(state);
     state.onAvailabilityChange = updateActionAvailability;
 
     const els = state.elements;
     uiJobs.initJobBarLayout(state);
+    uiTree.initColumnSort(state, treeApi);
     uiTree.enableVerticalWheelChaining(els.fileTree);
     uiTree.enableVerticalWheelChaining(els.thumbWall);
     uiTree.enableVerticalWheelChaining(els.settingsScroll);
@@ -61,24 +63,7 @@
         return new URLSearchParams(window.location.search).get("path") || "";
     }
 
-    const passwordManagerApi = {
-        openPasswordPrompt: passwordManager.openPasswordPrompt,
-        closePasswordPrompt: passwordManager.closePasswordPrompt,
-        togglePasswordPresetList: passwordManager.togglePasswordPresetList,
-        closePasswordPresetList: passwordManager.closePasswordPresetList,
-        selectPasswordPreset: passwordManager.selectPasswordPreset,
-        selectManagerPassword: passwordManager.selectManagerPassword,
-        openPasswordManager: passwordManager.openPasswordManager,
-        closePasswordManager: passwordManager.closePasswordManager,
-        openPasswordRecordDialog: passwordManager.openPasswordRecordDialog,
-        closePasswordRecordDialog: passwordManager.closePasswordRecordDialog,
-        invalidatePasswordVerification: passwordManager.invalidatePasswordVerification,
-        rememberPasswordAfterSuccessfulPreview: passwordManager.rememberPasswordAfterSuccessfulPreview,
-        savePasswordRecord: passwordManager.savePasswordRecord,
-        deleteSelectedPassword: passwordManager.deleteSelectedPassword,
-        renderSavedPasswords: passwordManager.renderSavedPasswords,
-        updatePasswordManagerStatus: passwordManager.updatePasswordManagerStatus,
-    };
+    const passwordManagerApi = passwordManager;
 
     function setPreviewControls(enabled) {
         uiTree.setPreviewControls(enabled, state);
@@ -154,20 +139,26 @@
             state.previewLimited = false;
             state.passwordRequired = false;
             state.passwordVerified = true;
+            state.directoryStats = null;
+            state.directoryStatsTree = null;
+            state.treeSortTree = null;
+            state.treeSortStamp = "";
             uiTree.renderTree(state, treeApi);
             // F11：换包/刷新时，若缩略图墙还活着，先停掉观察器与队列。
-            // 保留 LRU 缓存（挂在 controller 上），新包路径不同不会命中旧缓存，
-            // 但 dispose 只是停观察器，缓存随 controller 一起被 GC。
             if (state.thumbWallController) {
                 state.thumbWallController.dispose();
                 state.thumbWallController = null;
             }
             els.thumbWall.replaceChildren();
+            els.thumbWallEmpty.hidden = true;
             state.thumbCache?.clear();
             state.thumbCache = null;
             state.fileViewMode = "list";
             els.fileTree.hidden = false;
             els.thumbWall.hidden = true;
+            if (els.treeColumnHeader) {
+                els.treeColumnHeader.hidden = false;
+            }
             els.viewListBtn.classList.add("is-active");
             els.viewListBtn.setAttribute("aria-pressed", "true");
             els.viewThumbsBtn.classList.remove("is-active");
@@ -193,6 +184,15 @@
             }
             state.entries = preview.entries || [];
             state.tree = treeApi.buildTree(state.entries);
+            state.directoryStats = null;
+            state.directoryStatsTree = null;
+            state.treeSortTree = null;
+            state.treeSortStamp = "";
+            if (typeof preview.comment === "string") {
+                commentManager.applyCommentFromPreview(preview.comment);
+            } else {
+                commentManager.loadComment();
+            }
             state.allFilePaths = state.entries
                 .filter((entry) => entry.type === "file")
                 .map((entry) => entry.path);
@@ -262,9 +262,16 @@
             } else {
                 state.entries = [];
                 state.tree = [];
+                state.directoryStats = null;
+                state.directoryStatsTree = null;
                 state.allFilePaths = [];
                 state.fileSizeByPath.clear();
                 state.selectedPaths.clear();
+            }
+            if (error.code === "PREVIEW_LIMIT" || error.code === "PREVIEW_INTERRUPTED" || error.code === "PASSWORD_VERIFY_TIMEOUT") {
+                commentManager.loadComment();
+            } else if (!previousPreview) {
+                commentManager.applyCommentFromPreview("");
             }
             if (error.code === "PASSWORD_VERIFY_TIMEOUT") {
                 state.previewLimited = true;
@@ -384,35 +391,20 @@
         state.elements.diagnosticsDialog.hidden = true;
     }
 
-    function copyTextWithLegacyFallback(text) {
-        const textarea = document.createElement("textarea");
-        textarea.value = text;
-        textarea.setAttribute("readonly", "");
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
-        document.body.append(textarea);
-        textarea.select();
-        const copied = document.execCommand("copy");
-        textarea.remove();
-        if (!copied) {
-            throw new Error("浏览器不允许复制，请使用下载 JSON");
-        }
-    }
+    let diagnosticsCopyTimer = null;
 
     async function copyDiagnostics() {
         const els = state.elements;
-        const text = diagnosticsText();
-        if (navigator.clipboard?.writeText) {
-            try {
-                await navigator.clipboard.writeText(text);
-            } catch (error) {
-                copyTextWithLegacyFallback(text);
-            }
-        } else {
-            copyTextWithLegacyFallback(text);
+        await uiPreview.copyTextToClipboard(
+            diagnosticsText(),
+            "浏览器不允许复制，请使用下载 JSON",
+        );
+        if (diagnosticsCopyTimer) {
+            clearTimeout(diagnosticsCopyTimer);
         }
         els.copyDiagnosticsBtn.textContent = "已复制";
-        window.setTimeout(() => {
+        diagnosticsCopyTimer = window.setTimeout(() => {
+            diagnosticsCopyTimer = null;
             els.copyDiagnosticsBtn.textContent = "复制";
         }, 1500);
     }
@@ -521,7 +513,7 @@
                 state.previewAbortController = null;
             }
             const cancelledBox = document.createElement("div");
-            cancelledBox.className = "preview-loading";
+            cancelledBox.className = "preview-loading is-cancelled";
             cancelledBox.textContent = "已取消预览。";
             els.previewBody.replaceChildren(cancelledBox);
         });
@@ -551,11 +543,7 @@
             if (fileType === "pdf") {
                 // F11：PDF 走浏览器内置查看器。iframe src=blob:... 不引入 pdf.js。
                 try {
-                    const binaryString = atob(result.content);
-                    const bytes = Uint8Array.from(
-                        binaryString,
-                        (ch) => ch.charCodeAt(0),
-                    );
+                    const bytes = uiPreview.decodeBase64Bytes(result.content);
                     const blob = new Blob([bytes], { type: "application/pdf" });
                     const container = document.createElement("div");
                     container.className = "preview-pdf-container";
@@ -566,15 +554,8 @@
                 }
             } else if (fileType === "image") {
                 try {
-                    const binaryString = atob(result.content);
-                    // 用原生 Uint8Array.from 代替逐字符 JS 循环：
-                    // 10 MiB 图片约有一千万次循环，全部压在主线程上。
-                    // atob 的输出每个字符都在 0~255，因此按码点映射与 charCodeAt 等价。
-                    const bytes = Uint8Array.from(
-                        binaryString,
-                        (ch) => ch.charCodeAt(0),
-                    );
-                    const blob = new Blob([bytes], { type: getMimeType(entry.name) });
+                    const bytes = uiPreview.decodeBase64Bytes(result.content);
+                    const blob = new Blob([bytes], { type: uiPreview.getMimeType(entry.name) });
                     const container = document.createElement("div");
                     container.className = "preview-image-container";
                     container.appendChild(uiPreview.formatImagePreview(blob, entry.name));
@@ -622,47 +603,25 @@
         previewContent = "";
     }
 
+    let previewCopyTimer = null;
+
     async function copyPreviewContent() {
         if (!previewContent) {
             return;
         }
         try {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                await navigator.clipboard.writeText(previewContent);
-            } else {
-                const textarea = document.createElement("textarea");
-                textarea.value = previewContent;
-                textarea.style.position = "fixed";
-                textarea.style.opacity = "0";
-                document.body.appendChild(textarea);
-                textarea.select();
-                document.execCommand("copy");
-                textarea.remove();
+            await uiPreview.copyTextToClipboard(previewContent);
+            if (previewCopyTimer) {
+                clearTimeout(previewCopyTimer);
             }
-            const originalText = state.elements.previewCopyBtn.textContent;
             state.elements.previewCopyBtn.textContent = "已复制";
-            setTimeout(() => {
-                state.elements.previewCopyBtn.textContent = originalText;
+            previewCopyTimer = setTimeout(() => {
+                previewCopyTimer = null;
+                state.elements.previewCopyBtn.textContent = "复制内容";
             }, 1500);
         } catch {
             // Ignore copy errors
         }
-    }
-
-    function getMimeType(fileName) {
-        const ext = uiPreview.getFileExtension(fileName);
-        const mimeTypes = {
-            ".png": "image/png",
-            ".jpg": "image/jpeg",
-            ".jpeg": "image/jpeg",
-            ".gif": "image/gif",
-            ".bmp": "image/bmp",
-            ".webp": "image/webp",
-            ".ico": "image/x-icon",
-            ".tiff": "image/tiff",
-            ".tif": "image/tiff",
-        };
-        return mimeTypes[ext] || "application/octet-stream";
     }
 
     function setElementText(element, text) {
@@ -677,31 +636,10 @@
         }
     }
 
-    function withTimeout(promise, timeoutMs, timeoutMessage) {
-        return new Promise((resolve, reject) => {
-            const timer = setTimeout(() => {
-                const error = new Error(timeoutMessage);
-                error.code = "TIMEOUT";
-                reject(error);
-            }, timeoutMs);
-            promise.then(
-                (result) => {
-                    clearTimeout(timer);
-                    resolve(result);
-                },
-                (error) => {
-                    clearTimeout(timer);
-                    reject(error);
-                },
-            );
-        });
-    }
-
     // 重新打开同一压缩包页面时，若它正有进行中的后台任务，把主面板进度
     // 恢复过来——否则主面板显示「准备就绪 0%」而顶部任务流显示「进行中」，
     // 两处矛盾，用户可能重复点「开始解压」。
     async function resumeActiveJobIfAny() {
-        const els = state.elements;
         if (!state.filePath || state.running) {
             return;
         }
@@ -725,14 +663,17 @@
                 state,
                 active,
             );
-            if (state.pollTimer) {
-                state.pollTimer.stop();
-            }
-            state.pollTimer = uiJobs.createPoller(() => uiJobs.pollStatus(state, api), {
-                interval: uiJobs.ACTIVE_POLL_MS,
-            });
-            state.pollTimer.start();
             await uiJobs.pollStatus(state, api, data);
+            if (state.jobId && state.running) {
+                if (state.pollTimer) {
+                    state.pollTimer.stop();
+                }
+                state.pollTimer = uiJobs.createPoller(() => uiJobs.pollStatus(state, api), {
+                    interval: uiJobs.ACTIVE_POLL_MS,
+                    initialDelay: uiJobs.ACTIVE_POLL_MS,
+                });
+                state.pollTimer.start();
+            }
         } catch (error) {
             // 恢复失败不影响页面正常打开：顶部任务流仍会显示该任务。
         }
@@ -756,16 +697,16 @@
         try {
             setElementText(els.toolStatus, "检测中");
             setElementClass(els.toolStatus, "status-badge");
-            const info = await withTimeout(
-                api.requestJson(api.apiUrl("info", { path: state.filePath })),
-                30000,
-                "检测引擎超时",
+            const info = await api.requestJson(
+                api.apiUrl("info", { path: state.filePath }),
+                { timeoutMs: 30000 },
             );
             uiDialogs.renderInfo(info, state);
-            await uiDialogs.loadDirectoryRoots(state, api);
-            await loadPreview();
-            await commentManager.loadComment();
-            await resumeActiveJobIfAny();
+            await Promise.all([
+                uiDialogs.loadDirectoryRoots(state, api),
+                loadPreview(),
+                resumeActiveJobIfAny(),
+            ]);
         } catch (error) {
             console.error("loadApp error:", error);
             setElementText(els.toolStatus, "不可用");
@@ -869,10 +810,11 @@
             && (state.info.partCount || 1) === 1
             && ["zip", "7z"].includes(state.info.selection?.format),
         );
-        els.openCommentBtn.disabled = state.running
-            || state.previewing
-            || !canEditComment;
-        els.saveCommentBtn.disabled = state.running || state.previewing;
+        const canViewReadonlyComment = Boolean(state.info && state.hasComment);
+        els.openCommentBtn.disabled = (state.running || state.previewing)
+            ? !canViewReadonlyComment
+            : !(canEditComment || canViewReadonlyComment);
+        els.saveCommentBtn.disabled = state.running || state.previewing || !canEditComment;
         passwordManagerApi.updatePasswordManagerStatus();
     }
 
@@ -886,27 +828,49 @@
         const isThumbs = mode === "thumbs";
         els.fileTree.hidden = isThumbs;
         els.thumbWall.hidden = !isThumbs;
+        if (els.treeColumnHeader) {
+            els.treeColumnHeader.hidden = isThumbs;
+        }
         els.viewListBtn.classList.toggle("is-active", !isThumbs);
         els.viewListBtn.setAttribute("aria-pressed", String(!isThumbs));
         els.viewThumbsBtn.classList.toggle("is-active", isThumbs);
         els.viewThumbsBtn.setAttribute("aria-pressed", String(isThumbs));
         if (isThumbs) {
-            if (!state.thumbCache) {
-                state.thumbCache = uiThumbs.createThumbCache(
-                    uiThumbs.THUMB_LRU_CAPACITY,
-                );
+            renderActiveThumbWall();
+        } else {
+            if (state.thumbWallController) {
+                state.thumbWallController.dispose();
+                state.thumbWallController = null;
             }
-            state.thumbWallController = uiThumbs.renderThumbWall(state, {
-                api,
-                uiPreview,
-                archivePath: state.filePath,
-                getPassword: () => els.passwordInput.value,
-                getCodePage: () => els.codePageSelect.value,
-                cache: state.thumbCache,
-            });
-        } else if (state.thumbWallController) {
+            els.thumbWallEmpty.hidden = true;
+            uiTree.renderTree(state, treeApi);
+        }
+    }
+
+    function renderActiveThumbWall() {
+        if (state.thumbWallController) {
             state.thumbWallController.dispose();
             state.thumbWallController = null;
+        }
+        if (!state.thumbCache) {
+            state.thumbCache = uiThumbs.createThumbCache(
+                uiThumbs.THUMB_LRU_CAPACITY,
+            );
+        }
+        state.thumbWallController = uiThumbs.renderThumbWall(state, {
+            api,
+            uiPreview,
+            archivePath: state.filePath,
+            getPassword: () => els.passwordInput.value,
+            getCodePage: () => els.codePageSelect.value,
+            cache: state.thumbCache,
+        });
+    }
+
+    function refreshCurrentFileView() {
+        uiTree.renderTree(state, treeApi);
+        if (state.fileViewMode === "thumbs") {
+            renderActiveThumbWall();
         }
     }
     els.viewListBtn.addEventListener("click", () => setFileViewMode("list"));
@@ -997,14 +961,14 @@
         els.treeSearchInput.addEventListener("input", () => {
             syncTreeSearchClearVisibility();
             state.searchRenderId += 1;
-            searchScheduler.schedule(() => uiTree.renderTree(state, treeApi));
+            searchScheduler.schedule(refreshCurrentFileView);
         });
         els.treeSearchInput.addEventListener("keydown", (event) => {
             if (event.key === "Escape" && els.treeSearchInput.value) {
                 els.treeSearchInput.value = "";
                 syncTreeSearchClearVisibility();
                 state.searchRenderId += 1;
-                uiTree.renderTree(state, treeApi);
+                refreshCurrentFileView();
                 event.stopPropagation();
             }
         });
@@ -1017,7 +981,7 @@
             els.treeSearchInput.value = "";
             syncTreeSearchClearVisibility();
             state.searchRenderId += 1;
-            uiTree.renderTree(state, treeApi);
+            refreshCurrentFileView();
             els.treeSearchInput.focus();
         });
     }
@@ -1050,6 +1014,9 @@
             ? new Set(state.allFilePaths)
             : new Set();
         uiTree.renderTree(state, treeApi);
+        if (state.fileViewMode === "thumbs") {
+            state.thumbWallController?.syncSelection?.();
+        }
     });
     els.openDirectoryPickerBtn.addEventListener("click", async () => {
         if (!state.info) {
@@ -1075,6 +1042,7 @@
     els.directoryUpBtn.addEventListener("click", () => uiDialogs.goUpDirectory(state, api));
     els.refreshDirectoryRootsBtn.addEventListener("click", () => uiDialogs.refreshDirectoryRoots(state, api));
     els.createDirectoryBtn.addEventListener("click", () => uiDialogs.openCreateDirectoryDialog(state));
+    els.closeCreateDirectoryDialogBtn?.addEventListener("click", () => uiDialogs.closeCreateDirectoryDialog(state));
     els.cancelCreateDirectoryBtn.addEventListener("click", () => uiDialogs.closeCreateDirectoryDialog(state));
     els.confirmCreateDirectoryBtn.addEventListener("click", () => uiDialogs.createDirectory(state, api));
     els.createDirectoryNameInput.addEventListener("keydown", (event) => {

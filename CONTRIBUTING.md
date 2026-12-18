@@ -132,20 +132,23 @@ on your `PATH`.
 
 ## Release Checklist
 
-1. Bump the version in **four** places — there is no single source of truth,
+1. Bump the version in **seven** places — there is no single source of truth,
    and the manifest version is what actually ships:
    - `manifest` — `version = X.Y`
    - `package.json` — `"version": "X.Y"` (not read by the build, easy to miss)
-   - `app/www/index.html` — asset cache-busting `?v=X.Y` (1 CSS + 14 JS).
-     Leave the brand icon at `?v=1.0.0` unless that file itself changed.
-   - `README.md` — the version badge and the install command. These drifted
-     three times before they were gated, so do not skip them.
+   - `app/www/index.html` — all 16 asset cache-busting `?v=X.Y` keys (1 CSS +
+     14 JS + 1 `icon_64.png`) and the `.brand-version` placeholder `vX.Y`
+   - `app/www/css/style.css` — `InterVariable.woff2?v=X.Y`
+   - `README.md` — the version badge and the download/install commands
+   - `API.md` — the `**Version:** X.Y` header
+   - `docs/version.json` — `"version": "X.Y"` and the top `changelog` entry `vX.Y`
 
    `scripts/audit-fpk.js` no longer needs editing: it derives the version,
    the package file names and the 7-Zip paths from `scripts/build-fpk.js`.
-2. Run `npm test` — `tests/version.test.js` fails when any of the places above
-   disagree (manifest, package.json, the 16 asset cache keys, the badge and the
-   install command), so a missed bump is caught before packaging.
+2. Run `npm test` — `tests/version.test.js` fails when any of the gated files
+   above disagree (manifest, package.json, the 16 asset cache keys, the font
+   cache key, README badge/install URLs, and API.md), so a missed bump is
+   caught before packaging.
 3. Build: `node scripts/build-fpk.js --platform all --variant all`.
    Make sure `build/staging/` is empty first — the script's recursive cleanup
    deletes ~70 files at once and trips the bulk-delete safety hook (threshold

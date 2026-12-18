@@ -3,6 +3,9 @@
 
     function createPasswordManager(state, passwordStore) {
         function passwordPresetLabel(entry) {
+            if (entry.label && entry.label !== "已保存密码") {
+                return `${entry.label} · ${entry.password}`;
+            }
             return entry.password;
         }
 
@@ -243,7 +246,6 @@
                 id: state.editingPasswordId || undefined,
                 label,
                 password,
-                archiveKey: "",
             });
             if (!saved) {
                 els.passwordRecordError.textContent = "浏览器无法保存密码，请检查本地存储权限。";

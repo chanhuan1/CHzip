@@ -3,6 +3,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { LIMITS, PERMISSIONS, TIMEOUTS } = require("./constants");
+const { acquireFileLock } = require("./fs-utils");
 
 const REDACTED = "[REDACTED]";
 
@@ -108,54 +109,41 @@ class DiagnosticLogger {
   }
 
   withLock(callback) {
-    let descriptor;
-    for (let attempt = 0; attempt < TIMEOUTS.LOCK_MAX_ATTEMPTS; attempt += 1) {
-      try {
-        descriptor = fs.openSync(this.lockPath, "wx", PERMISSIONS.MODE_FILE_SECRET);
-        break;
-      } catch (error) {
-        if (error.code !== "EEXIST") {
-          throw error;
-        }
-        try {
-          const stat = fs.statSync(this.lockPath);
-          if (Date.now() - stat.mtimeMs > TIMEOUTS.STALE_LOCK_MS) {
-            fs.rmSync(this.lockPath, { force: true });
-            continue;
-          }
-        } catch (statError) {
-          if (statError.code !== "ENOENT") {
-            throw statError;
-          }
-        }
-        const signal = new Int32Array(new SharedArrayBuffer(4));
-        Atomics.wait(signal, 0, 0, TIMEOUTS.LOCK_RETRY_MS);
+    let lock;
+    try {
+      lock = acquireFileLock(this.lockPath, {
+        maxAttempts: TIMEOUTS.LOCK_MAX_ATTEMPTS,
+        retryMs: TIMEOUTS.LOCK_RETRY_MS,
+        staleMs: TIMEOUTS.STALE_LOCK_MS,
+      });
+    } catch (error) {
+      if (error.code === "LOCK_BUSY") {
+        const busyError = new Error("诊断日志文件正忙");
+        busyError.code = "LOG_BUSY";
+        throw busyError;
       }
-    }
-    if (descriptor == null) {
-      const error = new Error("诊断日志文件正忙");
-      error.code = "LOG_BUSY";
       throw error;
     }
     try {
       return callback();
     } finally {
-      fs.closeSync(descriptor);
-      fs.rmSync(this.lockPath, { force: true });
+      lock.release();
     }
   }
 
   rotateIfNeeded(nextBytes) {
     let currentBytes = 0;
+    let existed = false;
     try {
       currentBytes = fs.statSync(this.logPath).size;
+      existed = true;
     } catch (error) {
       if (error.code !== "ENOENT") {
         throw error;
       }
     }
     if (currentBytes + nextBytes <= this.maxBytes) {
-      return;
+      return { rotated: false, existed };
     }
     for (let index = this.backups; index >= 1; index -= 1) {
       const destination = `${this.logPath}.${index}`;
@@ -167,6 +155,7 @@ class DiagnosticLogger {
         fs.renameSync(source, destination);
       }
     }
+    return { rotated: true, existed: false };
   }
 
   write(event) {
@@ -176,15 +165,17 @@ class DiagnosticLogger {
     };
     const line = `${JSON.stringify(record)}\n`;
     this.withLock(() => {
-      this.rotateIfNeeded(Buffer.byteLength(line));
+      const { existed } = this.rotateIfNeeded(Buffer.byteLength(line));
       fs.appendFileSync(this.logPath, line, {
         encoding: "utf8",
         mode: PERMISSIONS.MODE_FILE_SECRET,
       });
-      try {
-        fs.chmodSync(this.logPath, PERMISSIONS.MODE_FILE_SECRET);
-      } catch (error) {
-        // Some filesystems do not expose POSIX modes.
+      if (!existed) {
+        try {
+          fs.chmodSync(this.logPath, PERMISSIONS.MODE_FILE_SECRET);
+        } catch (error) {
+          // Some filesystems do not expose POSIX modes.
+        }
       }
     });
     return record;

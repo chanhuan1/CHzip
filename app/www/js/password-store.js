@@ -171,7 +171,6 @@
                         id: item.id,
                         label: item.label || "",
                         password,
-                        archiveKey: item.archiveKey || "",
                         createdAt: item.createdAt || "",
                         lastUsedAt: item.lastUsedAt || "",
                     });
@@ -206,7 +205,6 @@
                         id: entry.id,
                         label: entry.label,
                         encrypted,
-                        archiveKey: entry.archiveKey || "",
                         createdAt: entry.createdAt,
                         lastUsedAt: entry.lastUsedAt,
                     });
@@ -253,7 +251,6 @@
                 id: existing?.id || randomId(),
                 label: String(input.label || "").trim() || "已保存密码",
                 password,
-                archiveKey: String(input.archiveKey || ""),
                 createdAt: existing?.createdAt || timestamp,
                 lastUsedAt: timestamp,
             };

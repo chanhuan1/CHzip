@@ -17,6 +17,8 @@ const {
 
 const rootDir = path.resolve(__dirname, "..");
 const distDir = path.join(rootDir, "dist");
+const docsDir = path.join(rootDir, "docs");
+const docsDistDir = path.join(docsDir, "dist");
 const checksumPath = path.join(distDir, "SHA256SUMS.txt");
 const tarCommand = process.platform === "win32" ? "tar.exe" : "tar";
 const FONT_SHA256 = "693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3";
@@ -161,12 +163,13 @@ function auditPackage(config) {
   assert.match(focusJs, /initFocusManagement/);
   const parsedUiConfig = JSON.parse(uiConfig);
   const fileTypes = parsedUiConfig[".url"]["CHzip.Application"].fileTypes;
-  for (const fileType of ["001", "002", "999", "z01", "z99", "r00", "r99"]) {
+  for (const fileType of ["001", "002", "010", "z01", "r00"]) {
     assert.ok(
       fileTypes.includes(fileType),
       `${config.fileName} 的右键入口缺少分卷后缀 ${fileType}`,
     );
   }
+  assert.ok(fileTypes.length <= 100, "右键类型必须保持精简，避免 fnOS 安装失败");
   assert.equal(sevenZip.subarray(0, 4).toString("hex"), "7f454c46");
   assert.equal(sevenZip.readUInt16LE(18), config.machine);
 
@@ -196,6 +199,50 @@ function auditPackage(config) {
   console.log(`${config.fileName}: release audit passed`);
 }
 
+function auditDocsReleaseSync() {
+  const docsVersionPath = path.join(docsDir, "version.json");
+  if (fs.existsSync(docsVersionPath)) {
+    const docsVersion = JSON.parse(fs.readFileSync(docsVersionPath, "utf8"));
+    assert.equal(
+      docsVersion.version,
+      version,
+      "docs/version.json version does not match manifest",
+    );
+    assert.equal(
+      docsVersion.changelog?.[0]?.version,
+      `v${version}`,
+      "docs/version.json latest changelog entry does not match manifest version",
+    );
+  }
+  if (fs.existsSync(docsDistDir)) {
+    const docsChecksumPath = path.join(docsDistDir, "SHA256SUMS.txt");
+    assert.equal(
+      fs.existsSync(docsChecksumPath),
+      true,
+      "missing docs/dist/SHA256SUMS.txt",
+    );
+    assert.equal(
+      fs.readFileSync(docsChecksumPath, "utf8").trim(),
+      fs.readFileSync(checksumPath, "utf8").trim(),
+      "docs/dist/SHA256SUMS.txt does not match dist/SHA256SUMS.txt",
+    );
+    for (const config of packages) {
+      const docsPackagePath = path.join(docsDistDir, config.fileName);
+      assert.equal(
+        fs.existsSync(docsPackagePath),
+        true,
+        `missing docs/dist/${config.fileName}`,
+      );
+      assert.equal(
+        sha256(fs.readFileSync(docsPackagePath)),
+        expectedPackageHashes.get(config.fileName),
+        `docs/dist/${config.fileName} does not match dist/SHA256SUMS.txt`,
+      );
+    }
+  }
+}
+
 for (const config of packages) {
   auditPackage(config);
 }
+auditDocsReleaseSync();
