@@ -421,6 +421,116 @@
         }
     }
 
+    function formatStatCount(value) {
+        return Number(value || 0).toLocaleString("zh-CN");
+    }
+
+    async function loadFooterStats() {
+        var box = document.querySelector("[data-download-stats]");
+        if (!box) {
+            return;
+        }
+
+        var totalEl = box.querySelector("[data-download-total]");
+        var x86El = box.querySelector("[data-download-x86]");
+        var armEl = box.querySelector("[data-download-arm]");
+        var starEl = box.querySelector("[data-stars]");
+
+        function showReleaseUnavailable() {
+            if (totalEl) {
+                totalEl.textContent = "暂不可用";
+            }
+            if (x86El) {
+                x86El.textContent = "--";
+            }
+            if (armEl) {
+                armEl.textContent = "--";
+            }
+        }
+
+        if (!/^https?:$/.test(window.location.protocol)) {
+            showReleaseUnavailable();
+            if (starEl) {
+                starEl.textContent = "--";
+            }
+            box.classList.remove("is-loading");
+            return;
+        }
+
+        var version = String(state.version || "4.8").replace(/^v/i, "");
+        var tagName = "v" + version;
+        var x86Name = "CHzip_" + version + "_x86_64.fpk";
+        var armName = "CHzip_" + version + "_arm64.fpk";
+        var repoApi = "https://api.github.com/repos/chanhuan1/CHzip";
+        var headers = { Accept: "application/vnd.github+json" };
+
+        var releasesTask = fetch(repoApi + "/releases?per_page=100", {
+            headers: headers,
+            cache: "no-store",
+        })
+            .then(function (response) {
+                if (!response.ok) {
+                    throw new Error("release stats unavailable");
+                }
+                return response.json();
+            })
+            .then(function (releases) {
+                if (!Array.isArray(releases)) {
+                    throw new Error("invalid release stats");
+                }
+                var total = 0;
+                var x86 = 0;
+                var arm = 0;
+                releases.forEach(function (release) {
+                    (release.assets || []).forEach(function (asset) {
+                        if (!/\.fpk$/i.test(asset.name || "")) {
+                            return;
+                        }
+                        var count = Number(asset.download_count || 0);
+                        total += count;
+                        if (release.tag_name === tagName && asset.name === x86Name) {
+                            x86 += count;
+                        }
+                        if (release.tag_name === tagName && asset.name === armName) {
+                            arm += count;
+                        }
+                    });
+                });
+                if (totalEl) {
+                    totalEl.textContent = formatStatCount(total);
+                }
+                if (x86El) {
+                    x86El.textContent = formatStatCount(x86);
+                }
+                if (armEl) {
+                    armEl.textContent = formatStatCount(arm);
+                }
+            })
+            .catch(showReleaseUnavailable);
+
+        var starsTask = starEl
+            ? fetch(repoApi, { headers: headers, cache: "no-store" })
+                .then(function (response) {
+                    if (!response.ok) {
+                        throw new Error("repo stats unavailable");
+                    }
+                    return response.json();
+                })
+                .then(function (repo) {
+                    if (!repo || typeof repo.stargazers_count !== "number") {
+                        throw new Error("invalid repo stats");
+                    }
+                    starEl.textContent = formatStatCount(repo.stargazers_count);
+                })
+                .catch(function () {
+                    starEl.textContent = "--";
+                })
+            : Promise.resolve();
+
+        await Promise.all([releasesTask, starsTask]);
+        box.classList.remove("is-loading");
+    }
+
     async function copyText(text, button) {
         var copied = false;
         try {
@@ -490,7 +600,7 @@
 
     async function initData() {
         await loadVersion();
-        await Promise.all([checkPackageReadiness(), loadChecksums()]);
+        await Promise.all([checkPackageReadiness(), loadChecksums(), loadFooterStats()]);
     }
 
     initTheme();

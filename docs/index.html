@@ -54,6 +54,7 @@
     <symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 8.5A8.5 8.5 0 1 1 4 14M4.2 8.5V4m0 4.5h4.6M12 7.8V12l2.9 1.8"/></symbol>
     <symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="8.2" cy="9.2" r="1.4"/><path d="m4.5 17 4.8-4.8 3.6 3.6 2.6-2.6 4 4"/></symbol>
     <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8m-3 3 2.5 2.5M14 6l2 2"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3.9 9.4l6.3-.9L12 2.8Z"/></symbol>
 </svg>
 
 <header class="site-header" data-site-header>
@@ -699,6 +700,15 @@
             <h2>许可与来源</h2>
             <p>CHzip 基于 GNU GPL-3.0 开源，源自 XinZip 与飞牛论坛原帖继续开发。内置 7-Zip（LGPL）与 Inter 字体（SIL OFL），分别遵循各自上游许可。</p>
         </div>
+    </div>
+    <div class="container footer-stats is-loading" data-download-stats role="status" aria-live="polite">
+        <span><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg> <strong data-download-total>--</strong> 次 GitHub Release 下载</span>
+        <span class="stat-sep" aria-hidden="true">·</span>
+        <span><span data-version-label>v4.8</span> x86_64 <strong data-download-x86>--</strong> 次</span>
+        <span class="stat-sep" aria-hidden="true">·</span>
+        <span><span data-version-label>v4.8</span> arm64 <strong data-download-arm>--</strong> 次</span>
+        <span class="stat-sep" aria-hidden="true">·</span>
+        <span><svg class="icon star-icon" aria-hidden="true"><use href="#i-star"></use></svg> <strong data-stars>--</strong> Stars</span>
     </div>
     <div class="container footer-bottom">
         <p>© <span data-current-year>2026</span> CHzip · 第三方开源项目，与飞牛官方无隶属关系</p>
